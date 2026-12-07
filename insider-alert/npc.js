@@ -12,11 +12,14 @@ class NPC {
     );
   }
 
-  draw(ctx, camera, quests, highlighted) {
+  draw(ctx, camera, quests, highlighted, sideQuests) {
     const x = Math.round(this.x - camera.x);
     const y = Math.round(this.y - camera.y);
     const next = quests.getNextObjective();
     const isTarget = next && next.npcId === this.id;
+    const sideQuestStatus = this.sideQuestId && sideQuests
+      ? sideQuests.getStatus(this.sideQuestId) : "completed";
+    const isSideQuestTarget = this.sideQuestId && sideQuestStatus !== "completed";
     ctx.save();
     ctx.translate(x, y);
 
@@ -44,10 +47,17 @@ class NPC {
     }
 
     const isComplete = quests.wasNpcObjectiveCompleted(this.id);
-    ctx.fillStyle = isTarget ? "#ffd34e" : isComplete ? "#67d7a5" : "#79d7ff";
+    ctx.fillStyle = this.id === "security-store-attendant"
+      ? "#c8ec64"
+      : isTarget || isSideQuestTarget ? "#ffd34e" : isComplete ? "#67d7a5" : "#79d7ff";
     ctx.font = "bold 18px Courier New";
     ctx.textAlign = "center";
-    ctx.fillText(isTarget ? "!" : isComplete ? "✓" : "?", 15, -5);
+    ctx.fillText(
+      isTarget || isSideQuestTarget ? "!" :
+        isComplete ? "✓" : this.id === "security-store-attendant" ? "$" : "?",
+      15,
+      -5
+    );
     ctx.fillStyle = "#edf7ff";
     ctx.font = "10px Courier New";
     ctx.fillText(this.shortName, 15, 51);
@@ -127,5 +137,56 @@ const NPC_ROSTER = [
     hair: "#583b32",
     shirt: "#5b7d9a",
     accent: "#ffc4dd"
+  },
+  {
+    id: "security-store-attendant",
+    name: "Riley Park",
+    role: "Security Store Attendant",
+    shortName: "STORE",
+    x: 8 * 48 + 8,
+    y: 6 * 48,
+    skin: "#e0b48d",
+    hair: "#382b25",
+    shirt: "#24665f",
+    accent: "#c8ec64"
+  },
+  {
+    id: "lost-card-employee",
+    name: "Morgan Ellis",
+    role: "Employee · Lost Card Report",
+    shortName: "MORGAN",
+    sideQuestId: "lost-access-card",
+    x: 5 * 48,
+    y: 7 * 48,
+    skin: "#d7a47f",
+    hair: "#382b25",
+    shirt: "#597a9a",
+    accent: "#ffd34e"
+  },
+  {
+    id: "password-coach",
+    name: "Tariq Evans",
+    role: "Security Awareness Coach",
+    shortName: "AISHA",
+    sideQuestId: "password-awareness",
+    x: 30 * 48 + 4,
+    y: 8 * 48,
+    skin: "#b87d5c",
+    hair: "#251e2b",
+    shirt: "#704b8f",
+    accent: "#e7b6ff"
+  },
+  {
+    id: "confidentiality-employee",
+    name: "Sam Rivera",
+    role: "Employee · Confidentiality Question",
+    shortName: "SAM",
+    sideQuestId: "confidentiality-reminder",
+    x: 5 * 48,
+    y: 18 * 48,
+    skin: "#c78f6c",
+    hair: "#332b25",
+    shirt: "#3d6c68",
+    accent: "#8de9ff"
   }
 ].map(data => new NPC(data));

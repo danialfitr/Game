@@ -6,6 +6,7 @@
   "scripts": {
     "start": "vite --host 127.0.0.1 --port 8080",
     "serve": "vite",
+    "test": "node --test",
     "build": "node scripts/build-web.js && esbuild native-runtime.js --bundle --platform=browser --format=iife --target=es2020 --outfile=www/native-runtime.js",
     "sync:android": "npm run build && cap sync android",
     "sync:ios": "npm run build && cap sync ios",

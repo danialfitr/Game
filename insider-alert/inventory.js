@@ -1,4 +1,8 @@
 const INVENTORY_ITEMS = {
+  "workstation-access-log": {
+    name: "Workstation Access Log",
+    description: "Fictional time-stamped workstation activity. Preserve the audit record and verify access against approved duties; it does not establish intent by itself."
+  },
   "security-incident-report": {
     name: "Security Incident Report",
     description: "Initial report of confidential documents copied to removable media. Record the time, systems involved, and reporting source without drawing conclusions."
@@ -15,11 +19,26 @@ const INVENTORY_ITEMS = {
     name: "Employee Access Report",
     description: "A time-bounded access summary for the investigation. Compare the activity with the employee's authorized work; access logs are evidence to assess, not proof of intent by themselves."
   },
+  "access-control-matrix": {
+    name: "Access Control Review",
+    description: "Fictional employee responsibilities and access requests. Approve only permissions needed for authorized work, with appropriate scope and duration."
+  },
+  "emergency-alert-record": {
+    name: "Emergency Alert Record",
+    description: "Fictional monitoring notice for unusual folder access. The alert is unverified; preserve it and route it to authorized responders."
+  },
   "investigation-notes": {
     name: "Investigation Notes",
     description: "Document verified observations, time stamps, and actions taken. Keep notes factual, confidential, and available only to authorized responders."
   }
 };
+
+for (const item of SHOP_CATALOG) {
+  INVENTORY_ITEMS[item.id] = {
+    name: item.name,
+    description: item.description
+  };
+}
 
 class Inventory {
   constructor(savedIds = [], onChange = () => {}) {

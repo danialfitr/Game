@@ -19,6 +19,12 @@ window.insiderAlertNative = {
     await Preferences.set({ key: saveKey, value });
   },
 
+  async exitApp() {
+    if (!isNative) return false;
+    await App.exitApp();
+    return true;
+  },
+
   async initialize(hooks) {
     if (!isNative) return;
 

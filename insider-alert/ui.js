@@ -22,12 +22,21 @@ class UI {
     this.journalContent = document.getElementById("journal-content");
     this.resultsPanel = document.getElementById("results-panel");
     this.resultsContent = document.getElementById("results-content");
+    this.missionCompletePanel = document.getElementById("mission-complete-panel");
+    this.missionCompleteTitle = document.getElementById("mission-complete-title");
+    this.missionCompleteContent = document.getElementById("mission-complete-content");
+    this.emergencyAlertPanel = document.getElementById("emergency-alert-panel");
+    this.missionProgressLabel = document.getElementById("mission-progress-label");
+    this.overallProgressLabel = document.getElementById("overall-progress-label");
+    this.missionProgressBar = document.getElementById("mission-progress-bar");
+    this.emergencyObjectiveLabel = document.getElementById("emergency-objective-label");
     this.currentRoom = "";
     this.currentNavigationText = "";
     this.currentNavigationBearing = null;
     this.toastTimer = 0;
     this.notificationTimer = 0;
     this.touchDevice = false;
+    this.gameVisible = false;
     this.updateInputMode();
     document.getElementById("quest-tracker-toggle").addEventListener("click", event => {
       const button = event.currentTarget;
@@ -51,11 +60,26 @@ class UI {
   }
 
   showGame() {
+    this.gameVisible = true;
     this.menu.classList.add("hidden");
     this.pauseMenu.classList.add("hidden");
     this.hud.classList.remove("hidden");
     document.getElementById("minimap-toggle").classList.remove("hidden");
     this.showQuestTracker(true);
+    this.updateInputMode();
+    this.updateOrientationHint();
+  }
+
+  showMainMenu() {
+    this.gameVisible = false;
+    this.menu.classList.remove("hidden");
+    this.pauseMenu.classList.add("hidden");
+    this.hud.classList.add("hidden");
+    document.getElementById("minimap-toggle").classList.add("hidden");
+    this.showQuestTracker(false);
+    this.navigationWidget.classList.add("hidden");
+    this.touchControls.classList.add("hidden");
+    this.rotateHint.classList.add("hidden");
   }
 
   showPause() {
@@ -69,12 +93,23 @@ class UI {
 
   renderQuest(quests) {
     const mission = quests.activeMission;
+    this.overallProgressLabel.textContent = "Overall " + quests.overallProgressPercent + "%";
     if (!mission) {
       this.questTitle.textContent = "All missions complete";
       this.questObjectives.textContent = "Security Defender badge unlocked.";
+      this.missionProgressLabel.textContent = "100%";
+      this.missionProgressBar.value = 100;
+      this.emergencyObjectiveLabel.classList.add("hidden");
       return;
     }
     this.questTitle.textContent = "M" + mission.id + ": " + mission.title;
+    const percent = quests.missionProgressPercent(mission.id);
+    this.missionProgressLabel.textContent = percent + "%";
+    this.missionProgressBar.value = percent;
+    const emergencyObjective = quests.emergencyActive && quests.emergencyStage !== "decision";
+    this.emergencyObjectiveLabel.classList.toggle("hidden", !emergencyObjective);
+    this.emergencyObjectiveLabel.textContent = emergencyObjective
+      ? "ALERT · Investigate Security Dashboard" : "";
     this.questObjectives.replaceChildren();
     const summary = document.createElement("p");
     summary.textContent = mission.description;
@@ -96,12 +131,12 @@ class UI {
     }
     if (progress.challengeComplete) {
       const item = document.createElement("li");
-      item.textContent = "Decision challenge complete.";
+      item.textContent = mission.challenge.title || "Mission challenge complete.";
       item.className = "done";
       list.appendChild(item);
     } else if (quests.canStartChallenge()) {
       const item = document.createElement("li");
-      item.textContent = "Return to the marked terminal to take the challenge.";
+      item.textContent = "Inspect the marked object to start the challenge.";
       list.appendChild(item);
     }
     this.questObjectives.appendChild(list);
@@ -168,11 +203,12 @@ class UI {
         list.appendChild(row);
       }
       const status = document.createElement("p");
+      status.textContent = quests.missionProgressPercent(mission.id) + "% complete · ";
       status.textContent = quests.completedMissions.includes(mission.id)
-        ? "Completed"
-        : mission.id === quests.state.currentMission
+        ? status.textContent + "Completed"
+        : status.textContent + (mission.id === quests.state.currentMission
           ? "In progress"
-          : mission.id > quests.state.currentMission ? "Locked" : "Completed";
+          : mission.id > quests.state.currentMission ? "Locked" : "Completed");
       section.append(title, description, list, status);
       this.journalContent.appendChild(section);
     }
@@ -183,22 +219,18 @@ class UI {
     const summary = document.createElement("p");
     summary.innerHTML = "Security Points: <strong>" + quests.score +
       "</strong><br>Missions completed: <strong>" +
-      quests.completedMissions.length + " / 4</strong><br>Final rank: <strong>" +
+      quests.completedMissions.length + " / " + MISSION_DATA.length +
+      "</strong><br>Overall progress: <strong>" + quests.overallProgressPercent +
+      "%</strong><br>Final rank: <strong>" +
       quests.rank + "</strong>";
     this.resultsContent.appendChild(summary);
     const badge = document.createElement("p");
     badge.textContent = "Achievement: " + quests.achievements.join(", ");
     this.resultsContent.appendChild(badge);
     const learning = document.createElement("ul");
-    [
-      "Recognize insider-risk signals and verify facts fairly.",
-      "Apply access controls and approved information-transfer methods.",
-      "Report incidents promptly and preserve relevant evidence.",
-      "Protect employee and customer confidentiality.",
-      "Use professional ethics and follow applicable policies and laws."
-    ].forEach(text => {
+    MISSION_DATA.forEach(mission => {
       const item = document.createElement("li");
-      item.textContent = text;
+      item.textContent = mission.learningSummary;
       learning.appendChild(item);
     });
     this.resultsContent.appendChild(learning);
@@ -207,6 +239,36 @@ class UI {
 
   hideResults() {
     this.resultsPanel.classList.add("hidden");
+  }
+
+  showMissionComplete(mission, nextMission, quests) {
+    this.missionCompleteTitle.textContent = mission.title;
+    this.missionCompleteContent.replaceChildren();
+    const learning = document.createElement("p");
+    learning.textContent = mission.learningSummary;
+    const score = document.createElement("p");
+    score.textContent = "Security Points: " + quests.score +
+      (quests.achievements.includes(mission.achievement)
+        ? " · Achievement: " + mission.achievement
+        : " · Review the lesson to earn the mission badge.");
+    const next = document.createElement("p");
+    next.textContent = nextMission
+      ? "Next mission: " + nextMission.title
+      : "All security operations missions complete.";
+    this.missionCompleteContent.append(learning, score, next);
+    this.missionCompletePanel.classList.remove("hidden");
+  }
+
+  hideMissionComplete() {
+    this.missionCompletePanel.classList.add("hidden");
+  }
+
+  showEmergencyAlert() {
+    this.emergencyAlertPanel.classList.remove("hidden");
+  }
+
+  hideEmergencyAlert() {
+    this.emergencyAlertPanel.classList.add("hidden");
   }
 
   showJournal() {
@@ -239,11 +301,12 @@ class UI {
       navigator.maxTouchPoints > 0 ||
       window.matchMedia("(max-width: 700px)").matches;
     this.desktopHint.classList.toggle("hidden", this.touchDevice);
-    this.touchControls.classList.toggle("hidden", !this.touchDevice);
+    this.touchControls.classList.toggle("hidden", !this.touchDevice || !this.gameVisible);
   }
 
   updateOrientationHint() {
-    this.rotateHint.classList.toggle("hidden", !this.touchDevice || !this.isPortrait());
+    this.rotateHint.classList.toggle("hidden",
+      !this.gameVisible || !this.touchDevice || !this.isPortrait());
   }
 
   showContinue(hasSave) {

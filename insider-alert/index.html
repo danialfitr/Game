@@ -15,15 +15,40 @@
       <h2>The Trusted Employee</h2>
       <button id="start-button" type="button">New Game</button>
       <button id="continue-button" type="button">Continue Game</button>
+      <button id="main-menu-shop-button" type="button">Security Store</button>
+      <button id="main-menu-side-quests-button" type="button">Side Quests</button>
+      <button id="settings-button" type="button">Settings</button>
       <button class="sound-toggle" type="button" aria-pressed="false">Sound: On</button>
+      <button id="exit-button" type="button">Exit Game</button>
     </section>
     <section id="pause-menu" class="panel menu-panel hidden">
       <p class="eyebrow">GAME PAUSED</p>
       <h1>Pause</h1>
       <button id="resume-button" type="button">Resume</button>
       <button id="save-button" type="button">Save Progress</button>
+      <button id="pause-side-quests-button" type="button">Side Quests</button>
+      <button id="pause-shop-button" type="button">Security Store</button>
+      <button id="title-button" type="button">Return to Title</button>
       <button id="restart-button" type="button">Restart Game</button>
       <button class="sound-toggle" type="button" aria-pressed="false">Sound: On</button>
+    </section>
+    <section id="settings-panel" class="panel dialog-panel settings-panel hidden"
+      role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div class="dialog-card settings-card">
+        <header class="side-quests-header">
+          <div>
+            <p class="eyebrow">PLAYER PREFERENCES</p>
+            <h2 id="settings-title">Settings</h2>
+          </div>
+          <button id="settings-close-button" class="shop-close-button" type="button"
+            aria-label="Close Settings">×</button>
+        </header>
+        <p>Sound effects</p>
+        <button class="sound-toggle" type="button" aria-pressed="false">Sound: On</button>
+        <p>Desktop: WASD or arrow keys to move, E to interact, I for inventory, Escape for menu.</p>
+        <p>Mobile: use the joystick and on-screen action buttons.</p>
+        <button id="settings-return-button" class="side-quest-action" type="button">Return</button>
+      </div>
     </section>
     <section id="inventory-panel" class="panel dialog-panel hidden" aria-live="polite">
       <div class="dialog-card">
@@ -34,11 +59,51 @@
         <button id="inventory-close-button" type="button">Close</button>
       </div>
     </section>
+    <section id="shop-panel" class="panel dialog-panel shop-panel hidden"
+      role="dialog" aria-modal="true" aria-labelledby="shop-title">
+      <div class="dialog-card shop-card">
+        <header class="shop-header">
+          <div>
+            <p class="eyebrow">SECURETECH EMPLOYEE FACILITIES</p>
+            <h2 id="shop-title">SECURITY STORE</h2>
+          </div>
+          <button id="shop-close-button" class="shop-close-button" type="button" aria-label="Close Security Store">×</button>
+        </header>
+        <p id="shop-balance" class="shop-balance">SECURITY POINTS: 0</p>
+        <nav id="shop-categories" class="shop-categories" aria-label="Store categories"></nav>
+        <div class="shop-showcase">
+          <canvas id="shop-character-preview" width="84" height="96" aria-label="Character appearance preview"></canvas>
+          <p id="shop-preview-caption"></p>
+        </div>
+        <p id="shop-feedback" class="shop-feedback" role="status" aria-live="polite"></p>
+        <div id="shop-items" class="shop-items"></div>
+      </div>
+    </section>
+    <section id="side-quests-panel" class="panel dialog-panel side-quests-panel hidden"
+      role="dialog" aria-modal="true" aria-labelledby="side-quests-title">
+      <div class="dialog-card side-quests-card">
+        <header class="side-quests-header">
+          <div>
+            <p class="eyebrow">OPTIONAL SECURITY ACTIVITIES</p>
+            <h2 id="side-quests-title">Side Quests</h2>
+          </div>
+          <button id="side-quests-close-button" class="shop-close-button" type="button"
+            aria-label="Close Side Quests">×</button>
+        </header>
+        <p id="side-quest-summary" class="side-quest-summary"></p>
+        <nav id="side-quest-tabs" class="side-quest-tabs" aria-label="Side quest status filters"></nav>
+        <div class="side-quests-content">
+          <nav id="side-quest-list" class="side-quest-list" aria-label="Side quests"></nav>
+          <section id="side-quest-detail" class="side-quest-detail" aria-live="polite"></section>
+        </div>
+      </div>
+    </section>
     <section id="dialogue-panel" class="panel dialog-panel hidden" aria-live="polite">
       <div class="dialog-card dialogue-card">
         <p class="eyebrow" id="dialogue-kind">SECURETECH</p>
         <h2 id="dialogue-speaker"></h2>
         <p id="dialogue-text"></p>
+        <div id="challenge-evidence" class="challenge-evidence hidden"></div>
         <div id="dialogue-choices" class="dialogue-choices"></div>
       </div>
     </section>
@@ -58,6 +123,23 @@
         <button id="results-close-button" type="button">Return to Office</button>
       </div>
     </section>
+    <section id="mission-complete-panel" class="panel dialog-panel hidden" aria-live="polite">
+      <div class="dialog-card results-card">
+        <p class="eyebrow">MISSION COMPLETE</p>
+        <h2 id="mission-complete-title"></h2>
+        <div id="mission-complete-content"></div>
+        <button id="mission-continue-button" type="button">Continue</button>
+      </div>
+    </section>
+    <section id="emergency-alert-panel" class="panel dialog-panel emergency-alert-panel hidden" aria-live="assertive">
+      <div class="dialog-card emergency-alert-card">
+        <p class="eyebrow">SECURITY ALERT</p>
+        <h2>Unusual access detected</h2>
+        <p>A monitoring notice reports unusual access to confidential company files. The alert is unverified. Preserve relevant records and use the authorized response process.</p>
+        <p class="emergency-objective">Objective: investigate the Security Operations Dashboard.</p>
+        <button id="emergency-acknowledge-button" type="button">Review alert</button>
+      </div>
+    </section>
     <aside id="hud" class="hidden" aria-live="polite">
       <div class="hud-card">
         <span class="hud-label">SECURETECH</span>
@@ -67,6 +149,7 @@
       <div class="hud-card score-card">
         <span class="hud-label">SECURITY POINTS</span>
         <strong id="score-value">0</strong>
+        <button id="shop-button" class="hud-button" type="button" aria-label="Open Security Store">STORE</button>
       </div>
     </aside>
     <section id="quest-tracker" class="quest-tracker hidden" aria-live="polite">
@@ -77,6 +160,11 @@
         <button id="journal-button" class="quest-journal-button" type="button">LOG</button>
       </div>
       <div id="quest-objectives" class="quest-objectives"></div>
+      <div class="quest-progress">
+        <div><span id="mission-progress-label"></span><span id="overall-progress-label"></span></div>
+        <progress id="mission-progress-bar" max="100" value="0" aria-label="Mission completion"></progress>
+        <p id="emergency-objective-label" class="emergency-objective-label hidden"></p>
+      </div>
     </section>
     <section id="navigation-widget" class="navigation-widget hidden" aria-live="polite">
       <span id="nav-arrow" class="nav-arrow" aria-hidden="true">➤</span>
@@ -105,11 +193,13 @@
   <script src="player.js"></script>
   <script src="npc.js"></script>
   <script src="quests.js"></script>
+  <script src="side-quests.js"></script>
+  <script src="shop.js"></script>
   <script src="inventory.js"></script>
   <script src="dialogue.js"></script>
   <script src="navigation.js"></script>
   <script src="audio.js?v=2"></script>
   <script src="ui.js"></script>
-  <script src="game.js?v=3"></script>
+  <script src="game.js?v=5"></script>
 </body>
 </html>

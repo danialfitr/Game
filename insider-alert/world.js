@@ -84,34 +84,44 @@ class World {
   buildInteractables() {
     this.interactables = [
       {
-        id: "usb-terminal",
-        name: "USB Activity Terminal",
+        id: "workstation-log",
+        name: "Workstation Access Log",
         x: 18 * this.tileSize + 16,
         y: 7 * this.tileSize + 4,
         type: "terminal",
         room: "Open Office",
+        itemId: "workstation-access-log",
+        description: "A fictional workstation audit summary records file access and a removable-media event. Compare timestamps with authorized work; preserve the log and avoid drawing conclusions from activity alone."
+      },
+      {
+        id: "usb-terminal",
+        name: "USB Authorization Station",
+        x: 35 * this.tileSize + 16,
+        y: 7 * this.tileSize + 4,
+        type: "usb",
+        room: "IT Department",
         itemId: "usb-incident-evidence",
-        description: "The workstation records a removable-media event during access to confidential files. Preserve the audit trail and report the activity for an authorized review."
+        description: "The removable-media record lists a personal device without an approved request. Do not open or copy its contents; use the approved reporting and evidence-handling process."
       },
       {
         id: "access-report",
-        name: "Employee Access Report",
+        name: "Access Control Console",
         x: 34 * this.tileSize + 8,
         y: 8 * this.tileSize + 4,
-        type: "document",
+        type: "access-card",
         room: "IT Department",
-        itemId: "employee-access-report",
-        description: "A time-bounded access summary is available. Compare the records with authorized work and avoid treating log entries alone as proof of intent."
+        itemId: "access-control-matrix",
+        description: "Fictional employee roles and access requests are ready for least-privilege review. Match permissions to assigned duties and verify required approvals."
       },
       {
         id: "incident-record",
         name: "Incident Response Record",
-        x: 20 * this.tileSize + 8,
-        y: 22 * this.tileSize,
+        x: 23 * this.tileSize + 8,
+        y: 22 * this.tileSize + 4,
         type: "document",
         room: "Security Office",
         itemId: "investigation-notes",
-        description: "The response record contains verified observations and containment steps. Keep the original evidence intact and share details only with authorized responders."
+        description: "The response record contains fictional timestamps and verified observations. Preserve the original evidence, restrict access only through authorized procedures, and document escalation."
       },
       {
         id: "security-policy",
@@ -122,6 +132,66 @@ class World {
         room: "Meeting Room",
         itemId: "company-security-policy",
         description: "Company policy requires confidential information to remain in approved systems and to be transferred only through authorized methods."
+      },
+      {
+        id: "security-dashboard",
+        name: "Security Operations Dashboard",
+        x: 21 * this.tileSize + 8,
+        y: 22 * this.tileSize + 4,
+        type: "dashboard",
+        room: "Security Office",
+        itemId: "emergency-alert-record",
+        description: "A fictional monitoring alert reports unusual access to a confidential project folder. Its status is unverified; preserve the alert and report it through authorized channels."
+      },
+      {
+        id: "clean-desk-checklist",
+        name: "Clean Desk Checklist · Report Desk",
+        x: 15 * this.tileSize + 16,
+        y: 7 * this.tileSize + 4,
+        type: "document",
+        room: "Open Office",
+        sideQuestId: "clean-desk-policy",
+        description: "A fictional confidential report has been left unattended here. Inspect the desk and use the Clean Desk checklist."
+      },
+      {
+        id: "clean-desk-workstation",
+        name: "Unattended Workstation",
+        x: 20 * this.tileSize + 16,
+        y: 7 * this.tileSize + 4,
+        type: "terminal",
+        room: "Open Office",
+        sideQuestId: "clean-desk-policy",
+        description: "A fictional workstation is left showing a confidential screen. Inspect it as part of the Clean Desk checklist."
+      },
+      {
+        id: "clean-desk-disposal",
+        name: "Document Disposal Station",
+        x: 24 * this.tileSize + 16,
+        y: 7 * this.tileSize + 4,
+        type: "document",
+        room: "Open Office",
+        sideQuestId: "clean-desk-policy",
+        description: "A fictional confidential draft needs secure disposal. Inspect the designated document-disposal station."
+      },
+      {
+        id: "phishing-mail-review",
+        name: "Email Review Terminal",
+        x: 22 * this.tileSize + 16,
+        y: 7 * this.tileSize + 4,
+        type: "terminal",
+        room: "Open Office",
+        sideQuestId: "phishing-detective",
+        description: "A training terminal contains fictional email examples. Review sender information and context, then report only messages that are suspicious."
+      },
+      {
+        id: "backup-verification-checklist",
+        name: "Backup Verification Checklist",
+        x: 36 * this.tileSize + 16,
+        y: 2 * this.tileSize + 4,
+        type: "document",
+        room: "IT Department",
+        sideQuestId: "backup-verification",
+        description: "A fictional IT checklist is used to verify backup completion, protected copies, recovery tests, and documented follow-up."
       }
     ];
   }
@@ -189,6 +259,15 @@ class World {
 
   getObjectDescription(obstacle) {
     if (obstacle.description) return obstacle.description;
+    if (obstacle.type === "usb") {
+      return "Removable-media station: use only authorized devices and follow approved handling procedures.";
+    }
+    if (obstacle.type === "access-card") {
+      return "Access control console: grant only the narrow permissions required for approved duties.";
+    }
+    if (obstacle.type === "dashboard") {
+      return "Security dashboard: treat alerts as signals to verify, preserve relevant records, and report through authorized channels.";
+    }
     if (obstacle.type === "server") {
       return "Server rack: infrastructure equipment in the server room. Access should be limited to authorized staff.";
     }
@@ -203,6 +282,9 @@ class World {
 
   getObjectTypeName(obstacle) {
     if (obstacle.name) return obstacle.name;
+    if (obstacle.type === "usb") return "USB AUTHORIZATION STATION";
+    if (obstacle.type === "access-card") return "ACCESS CONTROL CONSOLE";
+    if (obstacle.type === "dashboard") return "SECURITY OPERATIONS DASHBOARD";
     if (obstacle.type === "server") return "SERVER RACK";
     if (obstacle.type === "cabinet") return "SECURE CABINET";
     if (obstacle.type === "table") return "MEETING TABLE";
@@ -214,7 +296,7 @@ class World {
            a.y < b.y + b.h && a.y + a.h > b.y;
   }
 
-  draw(ctx, camera, quests) {
+  draw(ctx, camera, quests, sideQuests) {
     ctx.save();
     ctx.translate(-camera.x, -camera.y);
     ctx.fillStyle = "#1a2d38";
@@ -245,14 +327,22 @@ class World {
         this.drawObstacle(ctx, obstacle);
       }
     });
-    this.interactables.forEach(object => this.drawInteractable(ctx, object, quests));
+    this.interactables.forEach(object => this.drawInteractable(ctx, object, quests, sideQuests));
     ctx.restore();
   }
 
-  drawInteractable(ctx, object, quests) {
-    ctx.fillStyle = object.type === "terminal" ? "#162b3c" : "#574b35";
+  drawInteractable(ctx, object, quests, sideQuests) {
+    const palette = {
+      terminal: ["#162b3c", "#71cde0"],
+      usb: ["#34254b", "#d0a4ff"],
+      "access-card": ["#173d38", "#6ed2a7"],
+      dashboard: ["#472b32", "#ff8c76"],
+      document: ["#574b35", "#e4c978"]
+    };
+    const [frameColor, screenColor] = palette[object.type] || palette.document;
+    ctx.fillStyle = frameColor;
     ctx.fillRect(object.x, object.y, 34, 30);
-    ctx.fillStyle = object.type === "terminal" ? "#71cde0" : "#e4c978";
+    ctx.fillStyle = screenColor;
     ctx.fillRect(object.x + 4, object.y + 4, 26, 17);
     ctx.fillStyle = "#26343a";
     ctx.fillRect(object.x + 7, object.y + 7, 20, 11);
@@ -261,11 +351,16 @@ class World {
     const target = quests && quests.getNextObjective();
     const isTarget = target && target.objectId === object.id;
     const isComplete = quests && quests.wasObjectCompleted(object.id);
-    if (isTarget || isComplete) {
-      ctx.fillStyle = isComplete && !isTarget ? "#67d7a5" : "#ffd34e";
+    const sideQuestStatus = object.sideQuestId && sideQuests
+      ? sideQuests.getStatus(object.sideQuestId) : "completed";
+    const isSideQuestTarget = object.sideQuestId && sideQuestStatus !== "completed";
+    if (isTarget || isComplete || isSideQuestTarget) {
+      ctx.fillStyle = isComplete && !isTarget && !isSideQuestTarget
+        ? "#67d7a5" : "#ffd34e";
       ctx.font = "bold 12px Courier New";
       ctx.textAlign = "center";
-      ctx.fillText(isComplete && !isTarget ? "✓" : "!", object.x + 17, object.y - 5);
+      ctx.fillText(isComplete && !isTarget && !isSideQuestTarget ? "✓" : "!",
+        object.x + 17, object.y - 5);
     }
     ctx.textAlign = "start";
   }

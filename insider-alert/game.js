@@ -15,7 +15,10 @@ const allOfficeLocations = world.rooms.map(room => room.name);
 const soundFx = new SoundFX();
 
 let quests = null;
+let sideQuests = null;
+let sideQuestUI = null;
 let inventory = null;
+let securityStore = null;
 let dialogue = null;
 let navigation = null;
 let running = false;
@@ -23,6 +26,9 @@ let paused = false;
 let inventoryOpen = false;
 let journalOpen = false;
 let finalResultsOpen = false;
+let missionCompleteOpen = false;
+let emergencyAlertOpen = false;
+let settingsOpen = false;
 let lastTime = 0;
 let lastSaveTime = 0;
 let lastRoom = "";
@@ -143,10 +149,12 @@ function updateInteractionPrompt() {
 function draw() {
   const viewport = viewportSize();
   ctx.clearRect(0, 0, viewport.width, viewport.height);
-  world.draw(ctx, camera, quests);
+  world.draw(ctx, camera, quests, sideQuests);
   navigation.drawPath(ctx, camera);
   player.draw(ctx, camera);
-  npcs.forEach(npc => npc.draw(ctx, camera, quests, npc.distanceTo(player) < 52));
+  npcs.forEach(npc => npc.draw(
+    ctx, camera, quests, npc.distanceTo(player) < 52, sideQuests
+  ));
   const destination = destinationForObjective();
   if (destination && destination.type === "room") {
     navigation.drawObjectiveMarker(ctx, camera);
@@ -188,7 +196,9 @@ function loop(time) {
   if (!appActive) return;
   const deltaSeconds = Math.min((time - lastTime) / 1000 || 0, 0.05);
   lastTime = time;
-  if (running && !paused && !inventoryOpen && !journalOpen && !dialogue.isOpen && !finalResultsOpen) {
+  if (running && !paused && !inventoryOpen && !journalOpen &&
+      !securityStore.isOpen && !sideQuestUI.isOpen && !settingsOpen &&
+      !dialogue.isOpen && !finalResultsOpen) {
     player.update(deltaSeconds, keys, world, touchInput);
     soundFx.updateFootsteps(player.moving, deltaSeconds);
     updateCamera();
@@ -222,19 +232,50 @@ function handleQuestChange(event) {
     soundFx.play("incorrect");
   } else if (event.type === "mission-complete") {
     soundFx.play("mission");
-    ui.showMissionNotification(
-      "MISSION " + event.mission.id + " COMPLETE · " +
-      event.nextMission.title.toUpperCase() + " IS NOW AVAILABLE"
+    const challengeObject = world.interactables.find(item =>
+      item.id === event.mission.challengeObjectId
     );
+    if (challengeObject && challengeObject.itemId) inventory.collect(challengeObject.itemId);
+    paused = true;
+    missionCompleteOpen = true;
+    keys.clear();
+    resetJoystick();
+    ui.showMissionComplete(event.mission, event.nextMission, quests);
     evaluateCurrentRoom();
   } else if (event.type === "game-complete") {
     soundFx.play("complete");
+    const challengeObject = world.interactables.find(item =>
+      item.id === event.mission.challengeObjectId
+    );
+    if (challengeObject && challengeObject.itemId) inventory.collect(challengeObject.itemId);
     ui.showMissionNotification("ALL MISSIONS COMPLETE · SECURITY DEFENDER BADGE UNLOCKED", true);
     finalResultsOpen = true;
     paused = true;
     ui.showResults(quests);
+  } else if (event.type === "emergency-alert") {
+    paused = true;
+    emergencyAlertOpen = true;
+    keys.clear();
+    resetJoystick();
+    ui.showEmergencyAlert();
+  } else if (event.type === "emergency-acknowledged") {
+    emergencyAlertOpen = false;
+    paused = false;
+    ui.hideEmergencyAlert();
+  } else if (event.type === "emergency-complete") {
+    const alertObject = world.interactables.find(item => item.id === "security-dashboard");
+    if (alertObject && alertObject.itemId) inventory.collect(alertObject.itemId);
+    soundFx.play("mission");
+    ui.showMissionNotification(
+      event.isCorrect
+        ? "EMERGENCY REVIEW COMPLETE · +10 SECURITY POINTS"
+        : "EMERGENCY REVIEW COMPLETE · LESSON RECORDED"
+    );
   } else if (event.type === "objective-locked") {
     ui.showToast("Complete the earlier mission objectives first.");
+  } else if (event.type === "side-quest-reward") {
+    soundFx.play("correct");
+    ui.showToast(event.quest.title + " reward: +" + event.reward + " Security Points.");
   }
   if (quests) {
     ui.setScore(quests.score);
@@ -252,9 +293,87 @@ function handleInventoryChange(event) {
   }
 }
 
+function handleStoreChange() {
+  player.appearance = securityStore.getAppearance();
+  ui.setScore(quests.score);
+  saveProgress(false);
+}
+
+function handleSideQuestChange(event) {
+  if (event.type === "discovered") {
+    ui.showToast("Side quest available: " + event.quest.title);
+  } else if (event.type === "started") {
+    soundFx.play("interact");
+  } else if (event.type === "completed") {
+    soundFx.play("mission");
+    ui.showMissionNotification(
+      "SIDE QUEST COMPLETE · " + event.quest.title.toUpperCase() +
+      " · +" + event.reward + " SP"
+    );
+    ui.showToast("Side quest complete: " + event.quest.title +
+      " · +" + event.reward + " Security Points.");
+  } else if (event.type === "abandoned") {
+    ui.showToast("Side quest abandoned: " + event.quest.title);
+  } else if (event.type === "progress") {
+    soundFx.play("correct");
+  } else if (event.type === "step-inspected") {
+    soundFx.play("interact");
+    ui.showToast("Inspected: " + event.step.title);
+  }
+  ui.setScore(quests.score);
+  ui.renderQuest(quests);
+  saveProgress(false);
+}
+
+function openSideQuestMenu(questId) {
+  if (!sideQuestUI) return;
+  keys.clear();
+  resetJoystick();
+  sideQuestUI.open(questId);
+}
+
+function openSettings() {
+  settingsOpen = true;
+  keys.clear();
+  resetJoystick();
+  document.getElementById("settings-panel").classList.remove("hidden");
+}
+
+function closeSettings() {
+  settingsOpen = false;
+  document.getElementById("settings-panel").classList.add("hidden");
+}
+
+function openStore() {
+  if (!securityStore) return;
+  keys.clear();
+  resetJoystick();
+  securityStore.open();
+}
+
 function initializeSystems(saved = {}) {
   quests = new QuestSystem(saved, handleQuestChange);
-  inventory = new Inventory(saved.inventoryItems, handleInventoryChange);
+  sideQuests = new SideQuestSystem(saved.sideQuests, quests, handleSideQuestChange);
+  if (!sideQuestUI) {
+    sideQuestUI = new SideQuestUI(sideQuests, {
+      isInGame: () => running,
+      onChange: event => {
+        if (event.type === "incorrect-answer") soundFx.play("incorrect");
+      }
+    });
+  } else {
+    sideQuestUI.setSystem(sideQuests);
+  }
+  const savedShopItems = saved.shop && Array.isArray(saved.shop.ownedItemIds)
+    ? saved.shop.ownedItemIds : [];
+  const inventoryItems = [
+    ...(Array.isArray(saved.inventoryItems) ? saved.inventoryItems : []),
+    ...savedShopItems,
+    "default-security-uniform"
+  ];
+  inventory = new Inventory(inventoryItems, handleInventoryChange);
+  securityStore = new SecurityStore(saved.shop, quests, inventory, handleStoreChange);
+  player.appearance = securityStore.getAppearance();
   dialogue = new DialogueSystem({
     quests,
     inventory,
@@ -349,7 +468,7 @@ function persistNativeSave(serialized) {
 }
 
 function saveProgress(showMessage = true) {
-  if (!quests || !inventory) return false;
+  if (!quests || !sideQuests || !inventory || !securityStore) return false;
   const state = quests.saveState();
   const save = {
     version: 2,
@@ -357,6 +476,8 @@ function saveProgress(showMessage = true) {
     position: { x: player.x, y: player.y },
     direction: player.direction,
     inventoryItems: inventory.ids,
+    shop: securityStore.saveState(),
+    sideQuests: sideQuests.saveState(),
     unlockedLocations
   };
   const serialized = JSON.stringify(save);
@@ -431,16 +552,63 @@ async function continueGame() {
   beginGame();
 }
 
+function returnToTitle() {
+  if (!running) return;
+  saveProgress(false);
+  running = false;
+  paused = false;
+  inventoryOpen = false;
+  journalOpen = false;
+  finalResultsOpen = false;
+  missionCompleteOpen = false;
+  emergencyAlertOpen = false;
+  keys.clear();
+  resetJoystick();
+  securityStore.close();
+  sideQuestUI.close();
+  closeSettings();
+  dialogue.close();
+  ui.hideInventory();
+  ui.hideJournal();
+  ui.hideMissionComplete();
+  ui.hideEmergencyAlert();
+  ui.hideResults();
+  ui.hideMissionNotification();
+  ui.showMainMenu();
+  ui.showContinue(true);
+}
+
+async function exitGame() {
+  const nativeRuntime = window.insiderAlertNative;
+  if (nativeRuntime && nativeRuntime.isNative && nativeRuntime.exitApp) {
+    try {
+      await nativeRuntime.exitApp();
+    } catch (error) {
+      console.error("Unable to exit the native application.", error);
+      ui.showToast("The application could not be closed.");
+    }
+    return;
+  }
+  ui.showToast("Close this browser tab to exit the game.");
+}
+
 function beginGame() {
+  securityStore.close();
+  sideQuestUI.close();
+  closeSettings();
   running = true;
   paused = false;
   inventoryOpen = false;
   journalOpen = false;
   finalResultsOpen = false;
+  missionCompleteOpen = false;
+  emergencyAlertOpen = false;
   dialogue.close();
   ui.hideInventory();
   ui.hideJournal();
   ui.hideResults();
+  ui.hideMissionComplete();
+  ui.hideEmergencyAlert();
   ui.hideMissionNotification();
   ui.showGame();
   ui.renderQuest(quests);
@@ -452,12 +620,41 @@ function beginGame() {
     finalResultsOpen = true;
     paused = true;
     ui.showResults(quests);
+  } else if (quests.emergencyStage === "alert") {
+    emergencyAlertOpen = true;
+    paused = true;
+    ui.showEmergencyAlert();
+  } else if (quests.completedMissions.includes(2) && quests.emergencyStage === "none") {
+    quests.triggerEmergency();
   }
 }
 
+function continueFromMissionComplete() {
+  if (!missionCompleteOpen) return;
+  missionCompleteOpen = false;
+  ui.hideMissionComplete();
+  paused = false;
+  if (quests.completedMissions.includes(2) && quests.emergencyStage === "none") {
+    quests.triggerEmergency();
+  }
+  saveProgress(false);
+}
+
 function togglePause() {
-  if (!running || finalResultsOpen) return;
-  if (dialogue.isOpen && quests.pendingDecision) return;
+  if (!running || finalResultsOpen || missionCompleteOpen || emergencyAlertOpen) return;
+  if (securityStore.isOpen) {
+    securityStore.close();
+    return;
+  }
+  if (sideQuestUI.isOpen) {
+    sideQuestUI.close();
+    return;
+  }
+  if (settingsOpen) {
+    closeSettings();
+    return;
+  }
+  if (dialogue.isOpen && (quests.pendingDecision || quests.emergencyStage === "decision")) return;
   if (dialogue.isOpen) dialogue.close();
   if (inventoryOpen) {
     inventoryOpen = false;
@@ -479,7 +676,8 @@ function togglePause() {
 }
 
 function openInventory() {
-  if (!running || paused || dialogue.isOpen || finalResultsOpen) return;
+  if (!running || paused || securityStore.isOpen || sideQuestUI.isOpen ||
+      dialogue.isOpen || finalResultsOpen || settingsOpen) return;
   inventoryOpen = true;
   keys.clear();
   resetJoystick();
@@ -493,7 +691,8 @@ function closeInventory() {
 }
 
 function openJournal() {
-  if (!running || paused || dialogue.isOpen || finalResultsOpen) return;
+  if (!running || paused || securityStore.isOpen || sideQuestUI.isOpen ||
+      dialogue.isOpen || finalResultsOpen || settingsOpen) return;
   journalOpen = true;
   keys.clear();
   resetJoystick();
@@ -507,8 +706,20 @@ function closeJournal() {
 }
 
 function handleNativeBackButton() {
+  if (securityStore && securityStore.isOpen) {
+    securityStore.close();
+    return false;
+  }
+  if (sideQuestUI && sideQuestUI.isOpen) {
+    sideQuestUI.close();
+    return false;
+  }
+  if (settingsOpen) {
+    closeSettings();
+    return false;
+  }
   if (dialogue.isOpen) {
-    if (quests.pendingDecision) {
+    if (quests.pendingDecision || quests.emergencyStage === "decision") {
       ui.showToast("Continue the security feedback before leaving this decision.");
     } else {
       dialogue.close();
@@ -521,6 +732,14 @@ function handleNativeBackButton() {
   }
   if (journalOpen) {
     closeJournal();
+    return false;
+  }
+  if (emergencyAlertOpen) {
+    ui.showToast("Review the security alert before continuing.");
+    return false;
+  }
+  if (missionCompleteOpen) {
+    continueFromMissionComplete();
     return false;
   }
   if (finalResultsOpen) {
@@ -590,7 +809,8 @@ function findNearbyNpc(targetX, targetY) {
 }
 
 function interactAt(targetX, targetY) {
-  if (!running || paused || inventoryOpen || journalOpen || dialogue.isOpen) return;
+  if (!running || paused || inventoryOpen || journalOpen ||
+      securityStore.isOpen || sideQuestUI.isOpen || settingsOpen || dialogue.isOpen) return;
   const npc = findNearbyNpc(targetX, targetY);
   const object = world.getNearbyObject(player, targetX, targetY);
   const playerCenter = { x: player.x + player.w / 2, y: player.y + player.h / 2 };
@@ -611,6 +831,15 @@ function interactAt(targetX, targetY) {
     soundFx.play("interact");
     keys.clear();
     resetJoystick();
+    if (npc.id === "security-store-attendant") {
+      securityStore.open();
+      return;
+    }
+    if (npc.sideQuestId) {
+      sideQuests.discover(npc.sideQuestId);
+      openSideQuestMenu(npc.sideQuestId);
+      return;
+    }
     dialogue.openNpc(npc);
     return;
   }
@@ -626,6 +855,21 @@ function interactAt(targetX, targetY) {
 
   if (!object) {
     ui.showToast("Move closer to an employee or marked office record.");
+    return;
+  }
+  if (object.id === "security-dashboard" && quests.emergencyStage === "investigate") {
+    soundFx.play("interact");
+    keys.clear();
+    resetJoystick();
+    dialogue.openEmergencyChallenge();
+    return;
+  }
+  if (object.sideQuestId) {
+    sideQuests.discover(object.sideQuestId);
+    if (sideQuests.getStatus(object.sideQuestId) === "active") {
+      sideQuests.inspect(object.sideQuestId, object.id);
+    }
+    openSideQuestMenu(object.sideQuestId);
     return;
   }
   const mission = quests.activeMission;
@@ -687,7 +931,8 @@ function resetJoystick() {
 function installJoystick() {
   const joystick = document.getElementById("joystick");
   joystick.addEventListener("pointerdown", event => {
-    if (!running || paused || inventoryOpen || journalOpen || joystickPointerId !== null) return;
+    if (!running || paused || inventoryOpen || journalOpen ||
+        sideQuestUI.isOpen || settingsOpen || joystickPointerId !== null) return;
     event.preventDefault();
     joystickPointerId = event.pointerId;
     joystick.setPointerCapture(event.pointerId);
@@ -732,12 +977,19 @@ window.addEventListener("keydown", event => {
     event.preventDefault();
   }
   if (key === "escape") {
-    if (dialogue.isOpen && !quests.pendingDecision) dialogue.close();
+    if (emergencyAlertOpen) ui.showToast("Review the security alert before continuing.");
+    else if (missionCompleteOpen) continueFromMissionComplete();
+    else if (securityStore && securityStore.isOpen) securityStore.close();
+    else if (sideQuestUI && sideQuestUI.isOpen) sideQuestUI.close();
+    else if (settingsOpen) closeSettings();
+    else if (dialogue.isOpen && !quests.pendingDecision &&
+        quests.emergencyStage !== "decision") dialogue.close();
     else if (inventoryOpen) closeInventory();
     else if (journalOpen) closeJournal();
     else togglePause();
     return;
   }
+  if ((sideQuestUI && sideQuestUI.isOpen) || settingsOpen) return;
   if (key === "i") {
     if (inventoryOpen) closeInventory();
     else openInventory();
@@ -755,7 +1007,8 @@ window.addEventListener("keyup", event => {
 });
 
 canvas.addEventListener("pointerdown", event => {
-  if (!ui.touchDevice || !running || paused || inventoryOpen || journalOpen || dialogue.isOpen) return;
+  if (!ui.touchDevice || !running || paused || inventoryOpen || journalOpen ||
+      securityStore.isOpen || sideQuestUI.isOpen || settingsOpen || dialogue.isOpen) return;
   const rect = canvas.getBoundingClientRect();
   const targetX = event.clientX - rect.left + camera.x;
   const targetY = event.clientY - rect.top + camera.y;
@@ -774,6 +1027,26 @@ document.getElementById("continue-button").addEventListener("click", () => {
 });
 document.getElementById("resume-button").addEventListener("click", togglePause);
 document.getElementById("save-button").addEventListener("click", () => saveProgress(true));
+document.getElementById("shop-button").addEventListener("click", () => {
+  if (!running || paused || securityStore.isOpen || sideQuestUI.isOpen ||
+      dialogue.isOpen || settingsOpen) return;
+  openStore();
+});
+document.getElementById("main-menu-shop-button").addEventListener("click", openStore);
+document.getElementById("pause-shop-button").addEventListener("click", openStore);
+document.getElementById("main-menu-side-quests-button").addEventListener("click", () => {
+  openSideQuestMenu();
+});
+document.getElementById("pause-side-quests-button").addEventListener("click", () => {
+  openSideQuestMenu();
+});
+document.getElementById("settings-button").addEventListener("click", openSettings);
+document.getElementById("settings-close-button").addEventListener("click", closeSettings);
+document.getElementById("settings-return-button").addEventListener("click", closeSettings);
+document.getElementById("exit-button").addEventListener("click", () => {
+  void exitGame();
+});
+document.getElementById("title-button").addEventListener("click", returnToTitle);
 document.getElementById("restart-button").addEventListener("click", () => {
   void startNewGame();
 });
@@ -788,6 +1061,10 @@ document.getElementById("results-close-button").addEventListener("click", () => 
   paused = false;
   ui.hideResults();
   ui.hideMissionNotification();
+});
+document.getElementById("mission-continue-button").addEventListener("click", continueFromMissionComplete);
+document.getElementById("emergency-acknowledge-button").addEventListener("click", () => {
+  if (quests.acknowledgeEmergency()) saveProgress(false);
 });
 document.getElementById("inventory-panel").addEventListener("pointerdown", event => {
   if (event.target.id === "inventory-panel") closeInventory();

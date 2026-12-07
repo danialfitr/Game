@@ -52,6 +52,8 @@ class Player {
     const x = Math.round(this.x - camera.x);
     const y = Math.round(this.y - camera.y);
     const step = this.moving && Math.floor(this.animationTime * 8) % 2 === 0 ? 2 : 0;
+    const appearance = this.appearance || {};
+    const accessories = appearance.accessories || {};
 
     ctx.save();
     ctx.translate(x, y);
@@ -67,11 +69,53 @@ class Player {
     ctx.fillStyle = "#2d2531";
     ctx.fillRect(6, 4, 18, 7);
 
-    // Security uniform.
-    ctx.fillStyle = "#315d78";
-    ctx.fillRect(4, 20, 22, 14);
-    ctx.fillStyle = "#79d0be";
+    if (accessories.head === "cyber-headset") {
+      ctx.fillStyle = "#172a3d";
+      ctx.fillRect(3, 8, 4, 9);
+      ctx.fillRect(23, 8, 4, 9);
+      ctx.fillStyle = "#39d8d0";
+      ctx.fillRect(3, 12, 4, 4);
+      ctx.fillRect(23, 12, 4, 4);
+      ctx.fillRect(7, 4, 16, 2);
+    }
+
+    if (accessories.eyewear === "security-visor") {
+      ctx.fillStyle = "#163d55";
+      ctx.fillRect(7, 12, 16, 5);
+      ctx.fillStyle = "#59cfea";
+      ctx.fillRect(8, 13, 14, 2);
+    } else if (accessories.eyewear === "detective-glasses") {
+      ctx.fillStyle = "#1c2830";
+      ctx.fillRect(8, 12, 6, 5);
+      ctx.fillRect(17, 12, 6, 5);
+      ctx.fillRect(14, 13, 3, 2);
+      ctx.fillStyle = "#e9c66c";
+      ctx.fillRect(9, 13, 4, 1);
+      ctx.fillRect(18, 13, 4, 1);
+    }
+
+    const shirtColor = appearance.shirtColor || "#315d78";
+    const accentColor = appearance.accentColor || "#79d0be";
+    ctx.fillStyle = shirtColor;
+    ctx.fillRect(
+      appearance.outfitId === "investigator-outfit" ? 3 : 4,
+      20,
+      appearance.outfitId === "investigator-outfit" ? 24 : 22,
+      14
+    );
+    if (appearance.trimColor) {
+      ctx.fillStyle = appearance.trimColor;
+      ctx.fillRect(4, 20, 2, 14);
+      ctx.fillRect(24, 20, 2, 14);
+    }
+    ctx.fillStyle = accentColor;
     ctx.fillRect(12, 21, 6, 13);
+    if (accessories.badge === "special-badge") {
+      ctx.fillStyle = "#d9f36f";
+      ctx.fillRect(7, 23, 4, 5);
+      ctx.fillStyle = "#426047";
+      ctx.fillRect(8, 24, 2, 3);
+    }
 
     // Arms and feet.
     ctx.fillStyle = "#d6b08a";

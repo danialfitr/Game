@@ -9,6 +9,8 @@ const webFiles = [
   "player.js",
   "npc.js",
   "quests.js",
+  "side-quests.js",
+  "shop.js",
   "inventory.js",
   "dialogue.js",
   "navigation.js",
@@ -24,7 +26,7 @@ for (const file of webFiles) {
 }
 
 const indexPath = path.join(projectRoot, "index.html");
-const gameScriptTag = '  <script src="game.js?v=3"></script>';
+const gameScriptTag = '  <script src="game.js?v=5"></script>';
 const indexHtml = fs.readFileSync(indexPath, "utf8");
 if (!indexHtml.includes(gameScriptTag)) {
   throw new Error("Unable to find the game script insertion point in index.html.");
