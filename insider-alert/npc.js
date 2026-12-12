@@ -68,15 +68,27 @@ class NPC {
 const NPC_ROSTER = [
   {
     id: "it-manager",
-    name: "Daniel Ortiz",
+    name: "Leila Morgan",
     role: "IT Manager",
-    shortName: "DANIEL",
-    x: 31 * 48 + 8,
+    shortName: "LEILA",
+    x: 33 * 48 + 8,
     y: 7 * 48 + 4,
     skin: "#d6b08a",
     hair: "#382b25",
     shirt: "#305f86",
     accent: "#8de9ff"
+  },
+  {
+    id: "daniel",
+    name: "Daniel Ortiz",
+    role: "Senior Systems Engineer",
+    shortName: "DANIEL",
+    x: 20 * 48 + 12,
+    y: 7 * 48 + 4,
+    skin: "#d6b08a",
+    hair: "#382b25",
+    shirt: "#725b49",
+    accent: "#ffc26b"
   },
   {
     id: "network-admin",
@@ -105,7 +117,7 @@ const NPC_ROSTER = [
   {
     id: "suspicious-employee",
     name: "Jordan Lee",
-    role: "Suspicious Employee",
+    role: "Endpoint Support Technician",
     shortName: "JORDAN",
     x: 22 * 48 - 8,
     y: 11 * 48 + 8,
@@ -117,7 +129,7 @@ const NPC_ROSTER = [
   {
     id: "security-officer",
     name: "Priya Nair",
-    role: "Security Officer",
+    role: "Security Team Leader",
     shortName: "PRIYA",
     x: 18 * 48 + 5,
     y: 22 * 48,
@@ -167,7 +179,7 @@ const NPC_ROSTER = [
     id: "password-coach",
     name: "Tariq Evans",
     role: "Security Awareness Coach",
-    shortName: "AISHA",
+    shortName: "TARIQ",
     sideQuestId: "password-awareness",
     x: 30 * 48 + 4,
     y: 8 * 48,

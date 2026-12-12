@@ -28,6 +28,7 @@ let journalOpen = false;
 let finalResultsOpen = false;
 let missionCompleteOpen = false;
 let emergencyAlertOpen = false;
+let storyIntroOpen = false;
 let settingsOpen = false;
 let lastTime = 0;
 let lastSaveTime = 0;
@@ -196,7 +197,7 @@ function loop(time) {
   if (!appActive) return;
   const deltaSeconds = Math.min((time - lastTime) / 1000 || 0, 0.05);
   lastTime = time;
-  if (running && !paused && !inventoryOpen && !journalOpen &&
+  if (running && !paused && !storyIntroOpen && !inventoryOpen && !journalOpen &&
       !securityStore.isOpen && !sideQuestUI.isOpen && !settingsOpen &&
       !dialogue.isOpen && !finalResultsOpen) {
     player.update(deltaSeconds, keys, world, touchInput);
@@ -219,7 +220,9 @@ function startLoop() {
 }
 
 function handleQuestChange(event) {
-  if (event.type === "objective") {
+  if (event.type === "story-decision") {
+    ui.showToast(event.choice.impact + ".");
+  } else if (event.type === "objective") {
     const objective = event.mission.objectives.find(item => item.id === event.objectiveId);
     ui.showToast("Objective complete: " + objective.text);
     soundFx.play("interact");
@@ -248,7 +251,7 @@ function handleQuestChange(event) {
       item.id === event.mission.challengeObjectId
     );
     if (challengeObject && challengeObject.itemId) inventory.collect(challengeObject.itemId);
-    ui.showMissionNotification("ALL MISSIONS COMPLETE · SECURITY DEFENDER BADGE UNLOCKED", true);
+    ui.showMissionNotification("STORY COMPLETE · TRUSTED INVESTIGATOR BADGE UNLOCKED", true);
     finalResultsOpen = true;
     paused = true;
     ui.showResults(quests);
@@ -287,7 +290,13 @@ function handleQuestChange(event) {
 
 function handleInventoryChange(event) {
   if (event.type === "item-collected") {
-    ui.showToast("Collected: " + event.item.name);
+    const object = world.interactables.find(item => item.itemId === event.itemId);
+    if (object) {
+      object.discoveryUntil = performance.now() + 1100;
+      ui.showEvidenceDiscovery(event.item.name);
+    } else {
+      ui.showToast("Collected: " + event.item.name);
+    }
     soundFx.play("interact");
     saveProgress(false);
   }
@@ -378,7 +387,8 @@ function initializeSystems(saved = {}) {
     quests,
     inventory,
     onChange: event => {
-      if (event.type === "correct-answer" || event.type === "incorrect-answer") {
+      if (event.type === "correct-answer" || event.type === "incorrect-answer" ||
+          event.type === "story-decision") {
         handleQuestChange(event);
       }
     }
@@ -404,7 +414,7 @@ function parseSave(stored) {
   if (!stored) return null;
   try {
     const parsed = JSON.parse(stored);
-    if (!parsed || ![1, 2].includes(parsed.version) || !parsed.position ||
+    if (!parsed || ![1, 2, 3].includes(parsed.version) || !parsed.position ||
         !Number.isFinite(parsed.position.x) || !Number.isFinite(parsed.position.y) ||
         !Number.isFinite(parsed.score) || parsed.score < 0) {
       console.warn("Saved game progress has an invalid format.");
@@ -416,6 +426,20 @@ function parseSave(stored) {
     console.warn("Unable to parse saved game progress.", error);
     ui.showToast("Saved progress could not be read.");
     return null;
+  }
+}
+
+function requestLandscapeOrientation() {
+  const orientation = window.screen && window.screen.orientation;
+  if (!ui.touchDevice || !orientation || typeof orientation.lock !== "function") return;
+
+  try {
+    const request = orientation.lock("landscape");
+    if (request && typeof request.catch === "function") {
+      request.catch(() => ui.updateOrientationHint());
+    }
+  } catch (error) {
+    ui.updateOrientationHint();
   }
 }
 
@@ -471,7 +495,7 @@ function saveProgress(showMessage = true) {
   if (!quests || !sideQuests || !inventory || !securityStore) return false;
   const state = quests.saveState();
   const save = {
-    version: 2,
+    version: 3,
     ...state,
     position: { x: player.x, y: player.y },
     direction: player.direction,
@@ -507,6 +531,7 @@ function saveProgress(showMessage = true) {
 }
 
 async function startNewGame() {
+  requestLandscapeOrientation();
   if (startupPromise) await startupPromise;
   if (await loadSavedProgress() &&
       !window.confirm("Start a new game? This will replace the saved progress on this device.")) {
@@ -526,11 +551,12 @@ async function startNewGame() {
   }
   soundFx.unlock();
   beginGame();
-  ui.showMissionNotification("MISSION 1 AVAILABLE · REPORT TO THE IT MANAGER");
+  openStoryIntro();
   saveProgress(false);
 }
 
 async function continueGame() {
+  requestLandscapeOrientation();
   if (startupPromise) await startupPromise;
   const saved = await loadSavedProgress();
   if (!saved) {
@@ -550,6 +576,7 @@ async function continueGame() {
   initializeSystems(saved);
   soundFx.unlock();
   beginGame();
+  if (!quests.storyIntroSeen) openStoryIntro();
 }
 
 function returnToTitle() {
@@ -562,6 +589,7 @@ function returnToTitle() {
   finalResultsOpen = false;
   missionCompleteOpen = false;
   emergencyAlertOpen = false;
+  storyIntroOpen = false;
   keys.clear();
   resetJoystick();
   securityStore.close();
@@ -569,6 +597,7 @@ function returnToTitle() {
   closeSettings();
   dialogue.close();
   ui.hideInventory();
+  ui.hideStoryIntro();
   ui.hideJournal();
   ui.hideMissionComplete();
   ui.hideEmergencyAlert();
@@ -603,8 +632,10 @@ function beginGame() {
   finalResultsOpen = false;
   missionCompleteOpen = false;
   emergencyAlertOpen = false;
+  storyIntroOpen = false;
   dialogue.close();
   ui.hideInventory();
+  ui.hideStoryIntro();
   ui.hideJournal();
   ui.hideResults();
   ui.hideMissionComplete();
@@ -629,6 +660,26 @@ function beginGame() {
   }
 }
 
+function openStoryIntro() {
+  if (!running || quests.storyIntroSeen) return;
+  storyIntroOpen = true;
+  paused = true;
+  keys.clear();
+  resetJoystick();
+  ui.showStoryIntro();
+  soundFx.play("mission");
+}
+
+function closeStoryIntro() {
+  if (!storyIntroOpen) return;
+  storyIntroOpen = false;
+  paused = false;
+  ui.hideStoryIntro();
+  quests.markStoryIntroSeen();
+  ui.showMissionNotification("SECURITY ALERT · CONFIDENTIAL FILE ACTIVITY IS UNVERIFIED · REPORT TO PRIYA");
+  saveProgress(false);
+}
+
 function continueFromMissionComplete() {
   if (!missionCompleteOpen) return;
   missionCompleteOpen = false;
@@ -641,7 +692,7 @@ function continueFromMissionComplete() {
 }
 
 function togglePause() {
-  if (!running || finalResultsOpen || missionCompleteOpen || emergencyAlertOpen) return;
+  if (!running || storyIntroOpen || finalResultsOpen || missionCompleteOpen || emergencyAlertOpen) return;
   if (securityStore.isOpen) {
     securityStore.close();
     return;
@@ -706,6 +757,10 @@ function closeJournal() {
 }
 
 function handleNativeBackButton() {
+  if (storyIntroOpen) {
+    ui.showToast("Complete the story briefing before beginning the investigation.");
+    return false;
+  }
   if (securityStore && securityStore.isOpen) {
     securityStore.close();
     return false;
@@ -956,6 +1011,9 @@ function bindTouchButton(id, callback) {
   const button = document.getElementById(id);
   button.addEventListener("pointerdown", event => {
     event.preventDefault();
+    if (typeof button.setPointerCapture === "function") {
+      button.setPointerCapture(event.pointerId);
+    }
     button.classList.add("is-pressed");
   });
   const release = event => {
@@ -977,7 +1035,8 @@ window.addEventListener("keydown", event => {
     event.preventDefault();
   }
   if (key === "escape") {
-    if (emergencyAlertOpen) ui.showToast("Review the security alert before continuing.");
+    if (storyIntroOpen) ui.showToast("Complete the story briefing before beginning the investigation.");
+    else if (emergencyAlertOpen) ui.showToast("Review the security alert before continuing.");
     else if (missionCompleteOpen) continueFromMissionComplete();
     else if (securityStore && securityStore.isOpen) securityStore.close();
     else if (sideQuestUI && sideQuestUI.isOpen) sideQuestUI.close();
@@ -1022,6 +1081,7 @@ canvas.addEventListener("pointerdown", event => {
 document.getElementById("start-button").addEventListener("click", () => {
   void startNewGame();
 });
+document.getElementById("story-intro-continue").addEventListener("click", closeStoryIntro);
 document.getElementById("continue-button").addEventListener("click", () => {
   void continueGame();
 });
@@ -1078,6 +1138,10 @@ bindTouchButton("menu-button", togglePause);
 installJoystick();
 
 window.addEventListener("resize", resizeCanvas);
+window.addEventListener("orientationchange", resizeCanvas);
+if (window.visualViewport) {
+  window.visualViewport.addEventListener("resize", resizeCanvas);
+}
 window.addEventListener("pagehide", () => {
   if (running) saveProgress(false);
 });

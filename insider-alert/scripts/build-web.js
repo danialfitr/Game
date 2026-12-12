@@ -19,6 +19,7 @@ const webFiles = [
   "game.js"
 ];
 
+fs.rmSync(webDirectory, { recursive: true, force: true });
 fs.mkdirSync(webDirectory, { recursive: true });
 
 for (const file of webFiles) {
@@ -26,7 +27,7 @@ for (const file of webFiles) {
 }
 
 const indexPath = path.join(projectRoot, "index.html");
-const gameScriptTag = '  <script src="game.js?v=5"></script>';
+const gameScriptTag = '  <script src="game.js?v=7"></script>';
 const indexHtml = fs.readFileSync(indexPath, "utf8");
 if (!indexHtml.includes(gameScriptTag)) {
   throw new Error("Unable to find the game script insertion point in index.html.");

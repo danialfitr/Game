@@ -7,34 +7,96 @@ copy in `www/`.
 ## Web and desktop
 
 ```powershell
-npm install
-npm run serve
+npm.cmd ci
+npm.cmd run serve
 ```
 
-Open `http://localhost:5173/` to play the original desktop version. WebNative's
-**Start Debugging** action detects the `serve` script and starts it with its
-configured host and port (8100 by default). To run the same server options
-manually:
+Open the Vite URL printed in the terminal for local development. To prepare and
+inspect the exact static files used by web hosting and Capacitor:
 
 ```powershell
-npm run serve -- --host --port=8100
+npm.cmd run build
+npm.cmd run preview -- --host 127.0.0.1 --port 4173
 ```
 
-The Vite server is only for browser development; the native bundle is still
-generated into `www/` by `npm run build`, and the root browser game remains
-independent of Capacitor.
+The production build command is `npm.cmd run build`. It writes the finished
+static site to `www/`, including `index.html`, game scripts, stylesheet,
+images, and the bundled Capacitor browser runtime. All game file references are
+relative, so the site works from a hosting domain and does not require
+localhost. Keep `www/` as Capacitor's `webDir`; it is generated and ignored by
+Git.
 
-## Security operations missions
+On touch devices, the game is designed for landscape play. A full-screen rotate
+prompt appears in portrait mode and clears automatically when the device is
+horizontal. Use the bottom-left joystick to move and the bottom-right buttons
+to interact, open inventory, or pause.
 
-The campaign includes five interactive exercises: suspicious-file log review,
-USB authorization, least-privilege access decisions, incident-response ordering,
-and an ethics/confidentiality conversation. Completing Mission 2 triggers a
-one-time security alert; investigate the Security Operations Dashboard to
-resolve it. Mission objectives, score, badges, evidence, and alert state are
-saved with the existing game save. Older saves are migrated when loaded.
-Challenge decisions are validated against the correct answer; incorrect choices
-explain the security issue and can be retried without points or mission progress.
-Only correct decisions complete challenges and grant their rewards.
+## Public web hosting (Netlify or Vercel)
+
+The hosting configurations in `netlify.toml` and `vercel.json` build this
+existing static site; neither builds an Android APK. The application is inside
+the repository's `insider-alert/` folder, so set the hosting project's **Root
+Directory** (or Netlify **Base directory**) to `insider-alert`. Use:
+
+- Build command: `npm run build`
+- Output/publish directory: `www`
+- Node.js: 22.x
+
+To publish with Netlify:
+
+1. Push the repository to GitHub, GitLab, or Bitbucket.
+2. In Netlify, choose **Add new site → Import an existing project** and select
+   the repository.
+3. Set **Base directory** to `insider-alert`. The committed `netlify.toml`
+   configures `npm run build` and publishes `www`.
+4. Deploy. Netlify provisions HTTPS for the site domain; share the resulting
+   `https://…netlify.app` link.
+
+To publish with Vercel:
+
+1. Import the repository in Vercel and select the `insider-alert/` folder as
+   the project's **Root Directory**.
+2. Set the project Node.js version to 22.x if it is not already selected.
+   `vercel.json` runs `npm ci`, builds with `npm run build`, and serves `www`.
+3. Deploy and share the resulting `https://…vercel.app` link.
+
+For manual static deployment (for example Netlify Drop), first run
+`npm.cmd run build`, then upload the contents of `insider-alert/www/` (not the
+project folder and not `node_modules/`). Rebuild and redeploy that folder after
+each update.
+
+Browser saves use `localStorage` for the deployed site's origin. Friends each
+have their own saves in their own browser; progress does not synchronize between
+devices or browsers. Use the same HTTPS domain and browser to continue a save.
+
+## Five-chapter story mode
+
+Choose **New Game** to see the story briefing and begin Chapter 1; **Continue
+Game** resumes the saved chapter, objective, evidence, and choices. The connected
+chapters follow the new IT Security Officer at SecureTech Solutions as the team
+investigates Daniel Ortiz's unapproved personal-USB transfer:
+
+1. **A Suspicious Beginning** — meet the response team and verify the first
+   workstation alert without treating it as proof of intent.
+2. **The Investigation** — hear from Daniel, HR, IT, and colleagues; inspect
+   the USB authorization record and compare access with assigned duties.
+3. **The Security Breach** — respond to a second archive alert, preserve records,
+   and sequence authorized incident-response actions.
+4. **The Truth Behind Trust** — interview Daniel, discover the stale
+   service-account mapping, and make a fair, confidential finding.
+5. **Security Never Sleeps** — present the final findings only to authorized
+   people and receive an evaluation and the Trusted Investigator badge.
+
+Dialogue decisions about reporting, evidence handling, and interview approach
+are saved with the existing game state. They change later dialogue and the final
+investigation evaluation, but do not add a separate point system. The case
+establishes that Daniel transferred project drafts without authorization; it
+does not establish malicious intent. The ending also identifies the delayed
+remote-work request and stale service-account ownership as control gaps.
+Challenge answers continue to use the existing validation and Security Points
+systems; incorrect answers explain the issue and can be retried. The mission
+journal retains completed chapter objectives for review. Existing saves are
+migrated when loaded.
 
 Visit Riley at the Security Store in Reception, or use the STORE button in the
 HUD. Purchases, owned cosmetics, the equipped outfit, and equipped accessories

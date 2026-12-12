@@ -30,6 +30,18 @@ const INVENTORY_ITEMS = {
   "investigation-notes": {
     name: "Investigation Notes",
     description: "Document verified observations, time stamps, and actions taken. Keep notes factual, confidential, and available only to authorized responders."
+  },
+  "server-access-summary": {
+    name: "Server Archive Access Summary",
+    description: "A fictional second alert came from a service identity with an outdated owner label. Preserve the audit record and verify the identity through the approved change ticket."
+  },
+  "case-timeline-discovery": {
+    name: "Case Timeline Discovery",
+    description: "The endpoint migration left a stale owner label on the archive service. Daniel's personal-device transfer was unauthorized, but the service query cannot be attributed to him. HR's remote-work request was pending."
+  },
+  "final-investigation-report": {
+    name: "Final Investigation Findings",
+    description: "Verified: Daniel transferred project drafts to a personal device without authorization. Not established: malicious intent or use of the archive-service identity. Follow-up: remediate the delayed request workflow, service-account ownership, and removable-media controls."
   }
 };
 
@@ -60,7 +72,7 @@ class Inventory {
     if (!Object.prototype.hasOwnProperty.call(INVENTORY_ITEMS, itemId) ||
         this.collected.has(itemId)) return false;
     this.collected.add(itemId);
-    this.onChange({ type: "item-collected", item: INVENTORY_ITEMS[itemId] });
+    this.onChange({ type: "item-collected", itemId, item: INVENTORY_ITEMS[itemId] });
     this.render();
     return true;
   }

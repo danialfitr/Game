@@ -1,6 +1,7 @@
 class UI {
   constructor() {
     this.menu = document.getElementById("main-menu");
+    this.storyIntroPanel = document.getElementById("story-intro-panel");
     this.pauseMenu = document.getElementById("pause-menu");
     this.inventoryPanel = document.getElementById("inventory-panel");
     this.hud = document.getElementById("hud");
@@ -22,7 +23,9 @@ class UI {
     this.journalContent = document.getElementById("journal-content");
     this.resultsPanel = document.getElementById("results-panel");
     this.resultsContent = document.getElementById("results-content");
+    this.resultsTitle = document.getElementById("results-title");
     this.missionCompletePanel = document.getElementById("mission-complete-panel");
+    this.missionCompleteEyebrow = document.getElementById("mission-complete-eyebrow");
     this.missionCompleteTitle = document.getElementById("mission-complete-title");
     this.missionCompleteContent = document.getElementById("mission-complete-content");
     this.emergencyAlertPanel = document.getElementById("emergency-alert-panel");
@@ -52,11 +55,15 @@ class UI {
       button.setAttribute("aria-expanded", String(expanded));
       button.setAttribute("aria-label", expanded ? "Minimize minimap" : "Expand minimap");
     });
-    window.addEventListener("orientationchange", () => this.updateOrientationHint());
-    window.addEventListener("resize", () => {
-      this.updateInputMode();
-      this.updateOrientationHint();
-    });
+    window.addEventListener("orientationchange", () => this.updateInputMode());
+    window.addEventListener("resize", () => this.updateInputMode());
+    if (window.screen.orientation &&
+        typeof window.screen.orientation.addEventListener === "function") {
+      window.screen.orientation.addEventListener("change", () => this.updateInputMode());
+    }
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", () => this.updateInputMode());
+    }
   }
 
   showGame() {
@@ -70,6 +77,14 @@ class UI {
     this.updateOrientationHint();
   }
 
+  showStoryIntro() {
+    this.storyIntroPanel.classList.remove("hidden");
+  }
+
+  hideStoryIntro() {
+    this.storyIntroPanel.classList.add("hidden");
+  }
+
   showMainMenu() {
     this.gameVisible = false;
     this.menu.classList.remove("hidden");
@@ -79,7 +94,7 @@ class UI {
     this.showQuestTracker(false);
     this.navigationWidget.classList.add("hidden");
     this.touchControls.classList.add("hidden");
-    this.rotateHint.classList.add("hidden");
+    this.updateOrientationHint();
   }
 
   showPause() {
@@ -95,14 +110,14 @@ class UI {
     const mission = quests.activeMission;
     this.overallProgressLabel.textContent = "Overall " + quests.overallProgressPercent + "%";
     if (!mission) {
-      this.questTitle.textContent = "All missions complete";
-      this.questObjectives.textContent = "Security Defender badge unlocked.";
+      this.questTitle.textContent = "STORY COMPLETE";
+      this.questObjectives.textContent = "All five chapters complete · Trusted Investigator badge unlocked.";
       this.missionProgressLabel.textContent = "100%";
       this.missionProgressBar.value = 100;
       this.emergencyObjectiveLabel.classList.add("hidden");
       return;
     }
-    this.questTitle.textContent = "M" + mission.id + ": " + mission.title;
+    this.questTitle.textContent = "CHAPTER " + quests.currentChapter + " · " + mission.title.toUpperCase();
     const percent = quests.missionProgressPercent(mission.id);
     this.missionProgressLabel.textContent = percent + "%";
     this.missionProgressBar.value = percent;
@@ -170,6 +185,7 @@ class UI {
   }
 
   showMissionNotification(message, isFinal = false) {
+    this.missionNotification.classList.remove("evidence-discovery");
     this.missionNotification.textContent = message;
     this.missionNotification.classList.remove("hidden");
     window.clearTimeout(this.notificationTimer);
@@ -178,6 +194,13 @@ class UI {
         this.missionNotification.classList.add("hidden");
       }, 3200);
     }
+  }
+
+  showEvidenceDiscovery(name) {
+    this.showMissionNotification("EVIDENCE PRESERVED · " + name);
+    this.missionNotification.classList.remove("evidence-discovery");
+    void this.missionNotification.offsetWidth;
+    this.missionNotification.classList.add("evidence-discovery");
   }
 
   hideMissionNotification() {
@@ -192,7 +215,7 @@ class UI {
       section.className = "journal-mission" +
         (quests.completedMissions.includes(mission.id) ? " completed" : "");
       const title = document.createElement("h3");
-      title.textContent = "Mission " + mission.id + ": " + mission.title;
+      title.textContent = "Chapter " + mission.id + ": " + mission.title;
       const description = document.createElement("p");
       description.textContent = mission.description;
       const list = document.createElement("ul");
@@ -202,10 +225,19 @@ class UI {
         row.textContent = (progress[objective.id] ? "✓ " : "• ") + objective.text;
         list.appendChild(row);
       }
+      const storyChoices = Object.entries(STORY_DECISION_DATA)
+        .filter(([, decision]) => decision.chapter === mission.id)
+        .map(([decisionId]) => quests.getStoryDecision(decisionId))
+        .filter(Boolean);
+      for (const choice of storyChoices) {
+        const row = document.createElement("li");
+        row.textContent = "Decision: " + choice.label + " Outcome: " + choice.consequence;
+        list.appendChild(row);
+      }
       const status = document.createElement("p");
       status.textContent = quests.missionProgressPercent(mission.id) + "% complete · ";
       status.textContent = quests.completedMissions.includes(mission.id)
-        ? status.textContent + "Completed"
+        ? status.textContent + "Chapter completed · records available to review"
         : status.textContent + (mission.id === quests.state.currentMission
           ? "In progress"
           : mission.id > quests.state.currentMission ? "Locked" : "Completed");
@@ -216,21 +248,41 @@ class UI {
 
   showResults(quests) {
     this.resultsContent.replaceChildren();
+    const evaluation = quests.getStoryEvaluation();
+    this.resultsTitle.textContent = evaluation.rating === "Evidence-led and fair"
+      ? "Trusted Investigator"
+      : "Investigation Review";
     const summary = document.createElement("p");
-    summary.innerHTML = "Security Points: <strong>" + quests.score +
-      "</strong><br>Missions completed: <strong>" +
-      quests.completedMissions.length + " / " + MISSION_DATA.length +
-      "</strong><br>Overall progress: <strong>" + quests.overallProgressPercent +
-      "%</strong><br>Final rank: <strong>" +
-      quests.rank + "</strong>";
+    summary.textContent = "Security Points: " + quests.score +
+      " · Chapters completed: " + quests.completedChapters.length + " / " + MISSION_DATA.length +
+      " · Overall progress: " + quests.overallProgressPercent + "%" +
+      " · Final rank: " + quests.rank;
     this.resultsContent.appendChild(summary);
+    const finding = document.createElement("p");
+    finding.className = "final-finding";
+    finding.textContent = "Finding: Daniel transferred project drafts to a personal device without authorization. The evidence does not establish malicious intent. The delayed request workflow and stale service-account mapping need remediation.";
+    this.resultsContent.appendChild(finding);
+    const assessment = document.createElement("section");
+    assessment.className = "story-assessment";
+    const assessmentTitle = document.createElement("h3");
+    assessmentTitle.textContent = "Investigation evaluation · " + evaluation.rating;
+    const assessmentSummary = document.createElement("p");
+    assessmentSummary.textContent = evaluation.summary;
+    assessment.append(assessmentTitle, assessmentSummary);
+    evaluation.decisions.forEach(({ choice }) => {
+      const decision = document.createElement("p");
+      decision.className = choice.risk > 0 ? "decision-at-risk" : "decision-protected";
+      decision.textContent = choice.impact + ": " + choice.consequence;
+      assessment.appendChild(decision);
+    });
+    this.resultsContent.appendChild(assessment);
     const badge = document.createElement("p");
     badge.textContent = "Achievement: " + quests.achievements.join(", ");
     this.resultsContent.appendChild(badge);
     const learning = document.createElement("ul");
     MISSION_DATA.forEach(mission => {
       const item = document.createElement("li");
-      item.textContent = mission.learningSummary;
+      item.textContent = "Chapter " + mission.id + " · " + mission.learningSummary;
       learning.appendChild(item);
     });
     this.resultsContent.appendChild(learning);
@@ -242,6 +294,7 @@ class UI {
   }
 
   showMissionComplete(mission, nextMission, quests) {
+    this.missionCompleteEyebrow.textContent = "CHAPTER " + mission.id + " COMPLETE";
     this.missionCompleteTitle.textContent = mission.title;
     this.missionCompleteContent.replaceChildren();
     const learning = document.createElement("p");
@@ -253,8 +306,8 @@ class UI {
         : " · Review the lesson to earn the mission badge.");
     const next = document.createElement("p");
     next.textContent = nextMission
-      ? "Next mission: " + nextMission.title
-      : "All security operations missions complete.";
+      ? "Next chapter: " + nextMission.title
+      : "All five chapters complete. Your final findings are ready.";
     this.missionCompleteContent.append(learning, score, next);
     this.missionCompletePanel.classList.remove("hidden");
   }
@@ -296,17 +349,18 @@ class UI {
   }
 
   updateInputMode() {
-    this.touchDevice = this.touchDevice ||
+    this.touchDevice =
       window.matchMedia("(pointer: coarse)").matches ||
       navigator.maxTouchPoints > 0 ||
       window.matchMedia("(max-width: 700px)").matches;
     this.desktopHint.classList.toggle("hidden", this.touchDevice);
     this.touchControls.classList.toggle("hidden", !this.touchDevice || !this.gameVisible);
+    this.updateOrientationHint();
   }
 
   updateOrientationHint() {
-    this.rotateHint.classList.toggle("hidden",
-      !this.gameVisible || !this.touchDevice || !this.isPortrait());
+    const portrait = this.touchDevice && this.isPortrait();
+    this.rotateHint.classList.toggle("hidden", !portrait);
   }
 
   showContinue(hasSave) {

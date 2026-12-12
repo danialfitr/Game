@@ -21,6 +21,17 @@
       <button class="sound-toggle" type="button" aria-pressed="false">Sound: On</button>
       <button id="exit-button" type="button">Exit Game</button>
     </section>
+    <section id="story-intro-panel" class="panel dialog-panel story-intro-panel hidden"
+      role="dialog" aria-modal="true" aria-labelledby="story-intro-title">
+      <div class="dialog-card story-intro-card">
+        <p class="eyebrow">SECURETECH SOLUTIONS · NEW ASSIGNMENT</p>
+        <h2 id="story-intro-title">A Case Without Easy Answers</h2>
+        <p>You are the newly assigned IT Security Officer. Monitoring has flagged confidential project files and a personal USB linked to Daniel Ortiz, a long-serving engineer preparing to leave SecureTech.</p>
+        <p>Daniel says he wanted to finish work from home. The alert is not proof of intent, and a second system record may point somewhere unexpected. Preserve evidence, hear people fairly, and follow authorized procedures.</p>
+        <p class="story-intro-objective">Your first objective: meet the Security Team Leader and review the unverified alert.</p>
+        <button id="story-intro-continue" type="button">Begin Chapter 1</button>
+      </div>
+    </section>
     <section id="pause-menu" class="panel menu-panel hidden">
       <p class="eyebrow">GAME PAUSED</p>
       <h1>Pause</h1>
@@ -46,7 +57,7 @@
         <p>Sound effects</p>
         <button class="sound-toggle" type="button" aria-pressed="false">Sound: On</button>
         <p>Desktop: WASD or arrow keys to move, E to interact, I for inventory, Escape for menu.</p>
-        <p>Mobile: use the joystick and on-screen action buttons.</p>
+        <p>Mobile: rotate to landscape, then use the joystick and on-screen action buttons.</p>
         <button id="settings-return-button" class="side-quest-action" type="button">Return</button>
       </div>
     </section>
@@ -100,8 +111,13 @@
     </section>
     <section id="dialogue-panel" class="panel dialog-panel hidden" aria-live="polite">
       <div class="dialog-card dialogue-card">
-        <p class="eyebrow" id="dialogue-kind">SECURETECH</p>
-        <h2 id="dialogue-speaker"></h2>
+        <div class="dialogue-speaker-row">
+          <canvas id="dialogue-portrait" width="96" height="96" aria-hidden="true"></canvas>
+          <div class="dialogue-speaker-copy">
+            <p class="eyebrow" id="dialogue-kind">SECURETECH</p>
+            <h2 id="dialogue-speaker"></h2>
+          </div>
+        </div>
         <p id="dialogue-text"></p>
         <div id="challenge-evidence" class="challenge-evidence hidden"></div>
         <div id="dialogue-choices" class="dialogue-choices"></div>
@@ -118,14 +134,14 @@
     <section id="results-panel" class="panel dialog-panel hidden" aria-live="polite">
       <div class="dialog-card results-card">
         <p class="eyebrow">SECURETECH INCIDENT CLOSED</p>
-        <h2>Security Defender</h2>
+        <h2 id="results-title">Security Defender</h2>
         <div id="results-content"></div>
         <button id="results-close-button" type="button">Return to Office</button>
       </div>
     </section>
     <section id="mission-complete-panel" class="panel dialog-panel hidden" aria-live="polite">
       <div class="dialog-card results-card">
-        <p class="eyebrow">MISSION COMPLETE</p>
+        <p class="eyebrow" id="mission-complete-eyebrow">CHAPTER COMPLETE</p>
         <h2 id="mission-complete-title"></h2>
         <div id="mission-complete-content"></div>
         <button id="mission-continue-button" type="button">Continue</button>
@@ -135,7 +151,7 @@
       <div class="dialog-card emergency-alert-card">
         <p class="eyebrow">SECURITY ALERT</p>
         <h2>Unusual access detected</h2>
-        <p>A monitoring notice reports unusual access to confidential company files. The alert is unverified. Preserve relevant records and use the authorized response process.</p>
+        <p>A second monitoring notice shows the project archive being queried by a service identity with a stale owner label. This is a more serious incident, but the identity still needs verification. Preserve records and use the authorized response process.</p>
         <p class="emergency-objective">Objective: investigate the Security Operations Dashboard.</p>
         <button id="emergency-acknowledge-button" type="button">Review alert</button>
       </div>
@@ -175,7 +191,11 @@
     </button>
     <div id="mission-notification" class="mission-notification hidden" role="status" aria-live="polite"></div>
     <p id="desktop-hint" class="desktop-hint hidden">WASD / ARROWS: MOVE · E: INTERACT · I: INVENTORY · ESC: MENU</p>
-    <p id="rotate-hint" class="rotate-hint hidden">For the best view, rotate your device to landscape.</p>
+    <section id="rotate-hint" class="rotate-hint hidden" role="status" aria-live="polite">
+      <span class="rotate-phone-icon" aria-hidden="true"><span></span></span>
+      <strong>Rotate your device to landscape</strong>
+      <span>INSIDER ALERT is designed for horizontal play.</span>
+    </section>
     <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
     <div id="touch-controls" class="touch-controls hidden" aria-label="Touch controls">
       <div id="joystick" class="joystick" aria-label="Movement joystick" role="application">
@@ -200,6 +220,6 @@
   <script src="navigation.js"></script>
   <script src="audio.js?v=2"></script>
   <script src="ui.js"></script>
-  <script src="game.js?v=5"></script>
+  <script src="game.js?v=7"></script>
 </body>
 </html>

@@ -85,23 +85,23 @@ class World {
     this.interactables = [
       {
         id: "workstation-log",
-        name: "Workstation Access Log",
+        name: "Daniel's Workstation Audit",
         x: 18 * this.tileSize + 16,
         y: 7 * this.tileSize + 4,
         type: "terminal",
         room: "Open Office",
         itemId: "workstation-access-log",
-        description: "A fictional workstation audit summary records file access and a removable-media event. Compare timestamps with authorized work; preserve the log and avoid drawing conclusions from activity alone."
+        description: "The original audit summary records project-file access, a personal USB event, and a nearby archive-service query. Preserve the log; activity alone cannot establish intent."
       },
       {
         id: "usb-terminal",
-        name: "USB Authorization Station",
+        name: "Personal USB Evidence Locker",
         x: 35 * this.tileSize + 16,
         y: 7 * this.tileSize + 4,
         type: "usb",
         room: "IT Department",
         itemId: "usb-incident-evidence",
-        description: "The removable-media record lists a personal device without an approved request. Do not open or copy its contents; use the approved reporting and evidence-handling process."
+        description: "A personal USB device is sealed under the approved evidence procedure. Its authorization request is missing. Do not open or copy its contents."
       },
       {
         id: "access-report",
@@ -111,7 +111,7 @@ class World {
         type: "access-card",
         room: "IT Department",
         itemId: "access-control-matrix",
-        description: "Fictional employee roles and access requests are ready for least-privilege review. Match permissions to assigned duties and verify required approvals."
+        description: "A fictional access summary links Daniel's project-folder permissions to his engineering duties. Compare scope, approvals, and timestamps; do not infer intent."
       },
       {
         id: "incident-record",
@@ -121,7 +121,7 @@ class World {
         type: "document",
         room: "Security Office",
         itemId: "investigation-notes",
-        description: "The response record contains fictional timestamps and verified observations. Preserve the original evidence, restrict access only through authorized procedures, and document escalation."
+        description: "The second alert records a service-account query with a stale owner label. Preserve the original record, request proportionate restrictions through authorized responders, and document escalation."
       },
       {
         id: "security-policy",
@@ -142,6 +142,36 @@ class World {
         room: "Security Office",
         itemId: "emergency-alert-record",
         description: "A fictional monitoring alert reports unusual access to a confidential project folder. Its status is unverified; preserve the alert and report it through authorized channels."
+      },
+      {
+        id: "server-room-terminal",
+        name: "Server Archive Audit Terminal",
+        x: 33 * this.tileSize + 6,
+        y: 26 * this.tileSize + 8,
+        type: "terminal",
+        room: "Server Room",
+        itemId: "server-access-summary",
+        description: "The fictional archive audit shows a second query under a service identity whose asset owner is outdated. The record is a lead to verify, not proof that Daniel used the account."
+      },
+      {
+        id: "investigation-board",
+        name: "Case Timeline Investigation Board",
+        x: 9 * this.tileSize,
+        y: 17 * this.tileSize + 8,
+        type: "document",
+        room: "Meeting Room",
+        itemId: "case-timeline-discovery",
+        description: "A change ticket reveals that an endpoint migration left a stale owner label on the archive service. Daniel did copy project drafts, but the service query cannot be attributed to him. HR's remote-work request was still pending."
+      },
+      {
+        id: "final-findings-report",
+        name: "Final Findings Report",
+        x: 19 * this.tileSize + 8,
+        y: 22 * this.tileSize + 4,
+        type: "document",
+        room: "Security Office",
+        itemId: "final-investigation-report",
+        description: "Verified finding: Daniel transferred project drafts to a personal device without authorization. The evidence does not establish malicious intent. The delayed remote-work process and stale service-account mapping require remediation."
       },
       {
         id: "clean-desk-checklist",
@@ -348,6 +378,17 @@ class World {
     ctx.fillRect(object.x + 7, object.y + 7, 20, 11);
     ctx.fillStyle = "#c8ec64";
     ctx.fillRect(object.x + 13, object.y + 24, 7, 3);
+    if (object.discoveryUntil > performance.now()) {
+      const progress = (object.discoveryUntil - performance.now()) / 1100;
+      ctx.save();
+      ctx.globalAlpha = progress;
+      ctx.strokeStyle = "#c8ec64";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(object.x + 17, object.y + 15, 17 + (1 - progress) * 24, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
     const target = quests && quests.getNextObjective();
     const isTarget = target && target.objectId === object.id;
     const isComplete = quests && quests.wasObjectCompleted(object.id);

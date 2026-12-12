@@ -10,13 +10,14 @@ const context = vm.createContext({});
 vm.runInContext(
   source + "\n" + sideQuestSource +
   "\nglobalThis.testExports = { QuestSystem, MISSION_DATA, EMERGENCY_CHALLENGE, " +
-  "SideQuestSystem, SIDE_QUEST_DATA };",
+  "STORY_DECISION_DATA, SideQuestSystem, SIDE_QUEST_DATA };",
   context
 );
 const {
   QuestSystem,
   MISSION_DATA,
   EMERGENCY_CHALLENGE,
+  STORY_DECISION_DATA,
   SideQuestSystem,
   SIDE_QUEST_DATA
 } = context.testExports;
@@ -29,7 +30,10 @@ function correctAnswer(challenge) {
 
 function wrongAnswers(challenge) {
   if (challenge.mode === "access") {
-    return [[], [0], [0, 1, 2], [0, 2, 2]];
+    const expected = [...challenge.correctApprovals];
+    const extra = challenge.employees.findIndex((_, index) => !expected.includes(index));
+    return [[], expected.slice(0, 1), [...expected, extra]]
+      .filter(answer => JSON.stringify(answer) !== JSON.stringify(expected));
   }
   if (challenge.mode === "sequence") {
     return [
@@ -61,12 +65,25 @@ function prepareMission(missionId) {
   return quests;
 }
 
-test("defines five distinct security operations challenges with explicit answers", () => {
+test("defines five connected story chapters with validated security challenges", () => {
   assert.equal(MISSION_DATA.length, 5);
   assert.deepEqual(
-    Array.from(MISSION_DATA, mission => mission.challenge.mode),
-    ["investigation", "usb", "access", "sequence", "ethics"]
+    Array.from(MISSION_DATA, mission => mission.title),
+    [
+      "A Suspicious Beginning",
+      "The Investigation",
+      "The Security Breach",
+      "The Truth Behind Trust",
+      "Security Never Sleeps"
+    ]
   );
+  assert.deepEqual(
+    Array.from(MISSION_DATA, mission => mission.challenge.mode),
+    ["investigation", "usb", "sequence", "ethics", "access"]
+  );
+  assert.ok(MISSION_DATA[1].objectives.some(objective => objective.npcId === "daniel"));
+  assert.ok(MISSION_DATA[3].objectives.some(objective => objective.objectId === "investigation-board"));
+  assert.ok(MISSION_DATA[4].objectives.some(objective => objective.objectId === "final-findings-report"));
   for (const mission of MISSION_DATA) {
     const challenge = mission.challenge;
     assert.ok(challenge.explanation);
@@ -82,6 +99,61 @@ test("defines five distinct security operations challenges with explicit answers
       assert.equal(challenge.consequences[challenge.correct], "");
     }
   }
+});
+
+test("story decisions persist and change the evaluation without changing Security Points", () => {
+  const quests = new QuestSystem();
+  const initialScore = quests.score;
+  assert.equal(quests.recordStoryDecision("initial_response", "accuse").risk, 2);
+  assert.equal(quests.recordStoryDecision("initial_response", "report"), null);
+  assert.equal(quests.recordStoryDecision("evidence_handling", "preserve").risk, 0);
+  assert.equal(quests.recordStoryDecision("interview_approach", "open").risk, 0);
+  assert.equal(quests.score, initialScore);
+
+  const restored = new QuestSystem(quests.saveState());
+  assert.equal(restored.getStoryDecision("initial_response").id, "accuse");
+  assert.equal(restored.getStoryEvaluation().rating, "Corrective action needed");
+  assert.match(restored.getStoryEvaluation().summary, /put part of the investigation at risk/i);
+});
+
+test("campaign completes in chapter order and resumes from saved chapter progress", () => {
+  const quests = new QuestSystem();
+  quests.markStoryIntroSeen();
+  assert.equal(quests.storyIntroSeen, true);
+
+  for (const mission of MISSION_DATA) {
+    assert.equal(quests.currentChapter, mission.id);
+    assert.equal(quests.activeMission.id, mission.id);
+    assert.equal(quests.canStartChallenge(), false);
+    completeObjectives(quests);
+    assert.equal(quests.canStartChallenge(), true);
+    assert.equal(quests.answerChallenge(correctAnswer(mission.challenge)).isCorrect, true);
+    assert.equal(quests.finishChallenge().mission.id, mission.id);
+  }
+
+  assert.equal(quests.activeMission, null);
+  assert.deepEqual(Array.from(quests.completedChapters), [1, 2, 3, 4, 5]);
+  assert.ok(quests.achievements.includes("Trusted Investigator"));
+  assert.equal(quests.saveState().missionSetVersion, 3);
+
+  const resumed = new QuestSystem(quests.saveState());
+  assert.equal(resumed.activeMission, null);
+  assert.equal(resumed.currentChapter, 5);
+  assert.ok(resumed.achievements.includes("Trusted Investigator"));
+});
+
+test("version 2 saves preserve completed chapters when the story objectives change", () => {
+  const quests = new QuestSystem();
+  for (let chapter = 1; chapter <= 2; chapter += 1) {
+    completeObjectives(quests);
+    assert.equal(quests.answerChallenge(correctAnswer(quests.activeMission.challenge)).isCorrect, true);
+    quests.finishChallenge();
+  }
+  const legacySave = { ...quests.saveState(), missionSetVersion: 2 };
+  const restored = new QuestSystem(legacySave);
+  assert.deepEqual(Array.from(restored.completedChapters), [1, 2]);
+  assert.equal(restored.currentChapter, 3);
+  assert.equal(restored.storyIntroSeen, true);
 });
 
 for (const mission of MISSION_DATA) {

@@ -1,49 +1,99 @@
 const NPC_DIALOGUE = {
   "it-manager": {
-    lines: [
-      "Our audit tools flagged unusual access to confidential employee and customer files.",
-      "We also saw removable-media activity. Please document what you find and use the approved incident channel."
-    ],
-    choice: "I'll investigate and report through the approved process.",
+    lines: quests => quests.currentChapter === 5
+      ? [
+        "The evidence confirms an unauthorized transfer, but the service-account label was stale.",
+        "Daniel's remote-work request was delayed. We need to fix that process and restrict project exports."
+      ]
+      : [
+        "Daniel has worked here for years. Monitoring flagged access to confidential project files and a personal USB.",
+        "The alert is not a finding. Please preserve the records and verify the work context before reaching a conclusion."
+      ],
+    choice: "I'll keep the report factual and use the authorized incident channel.",
     item: "security-incident-report"
   },
   "network-admin": {
-    lines: [
-      "The access log shows a burst of file reads shortly before the USB event.",
-      "Logs show activity, not intent. Compare the records with authorized work and preserve the original report."
-    ],
-    choice: "I'll review the access report and keep the evidence intact.",
+    lines: quests => {
+      const decision = quests.getStoryDecision("initial_response");
+      const context = decision && decision.id === "delay"
+        ? "Some routine telemetry rotated out before the hold was requested."
+        : decision && decision.id === "accuse"
+          ? "The team also had to contain an early disclosure before reviewing the records."
+          : "The original audit records are held for an authorized review.";
+      return [
+        "The USB event is followed by a project-archive query from an identity labelled as Daniel.",
+        context + " Activity records do not establish who intended what."
+      ];
+    },
+    choice: "I'll compare the records with assigned work and preserve the original evidence.",
     item: "employee-access-report"
   },
   "security-officer": {
-    lines: [
-      "The incident has been escalated to the response team.",
-      "Limit further exposure through authorized procedures. Keep evidence unchanged and restrict details to people who need to know."
-    ],
-    choice: "I'll preserve the records and follow the response plan.",
-    item: "investigation-notes"
+    lines: quests => quests.currentChapter === 1
+      ? [
+        "Welcome to SecureTech, Officer. Monitoring has flagged confidential-file access and a personal USB event.",
+        "We have a lead, not a verdict. How should we respond while we verify the facts?"
+      ]
+      : quests.currentChapter === 5
+        ? [
+          "The review is complete. Daniel's transfer was unauthorized, but we have no evidence proving harmful intent.",
+          "The report must stay factual, confidential, and limited to the people responsible for follow-up."
+        ]
+        : [
+          "The archive service generated a second alert during the review.",
+          "Preserve the original records. Authorized responders can apply proportionate restrictions and document every action."
+        ],
+    choice: "I'll preserve the records and follow the authorized response plan.",
+    item: "security-incident-report"
   },
   "hr-manager": {
-    lines: [
-      "The employee says the files were copied to finish work at home.",
-      "We should hear the facts fairly, protect confidentiality, and follow company policy. Legal outcomes depend on applicable law and circumstances."
-    ],
-    choice: "I'll apply the policy consistently and keep the matter confidential.",
+    lines: quests => quests.currentChapter === 2
+      ? [
+        "Daniel says he copied project drafts because he expected to continue work at home.",
+        "His remote-work request was submitted but not approved before the transfer. That context matters, but it does not authorize personal storage."
+      ]
+      : [
+        "Daniel has cooperated with the interview. The request queue confirms his remote-work request was delayed.",
+        "Include verified context, protect his privacy, and follow company policy. Do not promise or assume an outcome."
+      ],
+    choice: "I'll document verified facts and keep the review confidential.",
     item: "company-security-policy"
   },
   "regular-employee": {
     lines: [
-      "I noticed Jordan asking whether a personal USB drive could be used at work.",
-      "I don't know what was copied. Please treat that as a lead to verify, not as proof."
+      "Daniel asked me whether he could finish a project task from home. I thought he was waiting for approval.",
+      "I did not see what was copied. Please treat my account as context to verify, not proof."
     ],
     choice: "Thanks. I'll record this as an unverified observation."
   },
   "suspicious-employee": {
     lines: [
-      "I copied some files because I thought I would need them to finish work at home.",
-      "I didn't ask first. I understand now that confidential files have to stay in approved systems."
+      "I maintain workstation inventory. The archive service still points to an old owner in one asset record.",
+      "I can provide the approved change ticket. I cannot tell from that record who accessed or intended to use the files."
     ],
-    choice: "I'll document your explanation and refer it through the authorized process."
+    choice: "I'll verify the mapping against the approved change record."
+  },
+  daniel: {
+    lines: quests => {
+      if (quests.currentChapter === 4) {
+        const interview = quests.getStoryDecision("interview_approach");
+        const response = interview && interview.id === "accuse"
+          ? "I want to answer, but I need the questions to be about what the records show."
+          : interview && interview.id === "promise"
+            ? "I appreciate the promise, but I know you cannot decide the outcome yourself."
+            : "Thanks for hearing me out. I can explain what I requested and what I copied.";
+        return [
+          "I've worked at SecureTech for six years. I copied project drafts to finish a delayed task at home.",
+          "I should have waited for approval. I was not trying to take customer records or hide the transfer.",
+          response
+        ];
+      }
+      return [
+        "I've worked here for six years. I copied a few project drafts because I thought I could finish the task at home.",
+        "I didn't ask before using my personal USB. I understand that was against policy, but I wasn't trying to harm SecureTech."
+      ];
+    },
+    choice: "I'll record your account and compare it with the verified evidence."
   }
 };
 
@@ -58,6 +108,7 @@ class DialogueSystem {
     this.text = document.getElementById("dialogue-text");
     this.choices = document.getElementById("dialogue-choices");
     this.challengeEvidence = document.getElementById("challenge-evidence");
+    this.portrait = document.getElementById("dialogue-portrait");
     this.mode = null;
     this.currentNpc = null;
     this.currentObject = null;
@@ -66,34 +117,53 @@ class DialogueSystem {
     this.selectedApprovals = new Set();
     this.sequenceOrder = [];
     this.lineIndex = 0;
+    this.storyDecisionId = null;
   }
 
   openNpc(npc) {
+    if (!NPC_DIALOGUE[npc.id]) return false;
     this.mode = "npc";
     this.panel.classList.remove("is-correct", "is-incorrect");
     this.currentNpc = npc;
     this.lineIndex = 0;
+    this.storyDecisionId = null;
     this.challengeFeedback = null;
     this.clearChallengeEvidence();
+    this.drawPortrait(npc);
     this.renderNpcLine();
     this.panel.classList.remove("hidden");
     this.onChange({ type: "dialogue-open" });
+    return true;
   }
 
   renderNpcLine() {
     const data = NPC_DIALOGUE[this.currentNpc.id];
     const next = this.quests.getNextObjective();
     const isMissionConversation = next && next.npcId === this.currentNpc.id;
+    const lines = typeof data.lines === "function" ? data.lines(this.quests) : data.lines;
+    this.storyDecisionId = isMissionConversation
+      ? this.decisionForObjective(next.id) : null;
     this.kind.textContent = this.currentNpc.role.toUpperCase();
     this.speaker.textContent = this.currentNpc.name;
-    this.text.textContent = data.lines[this.lineIndex];
+    this.text.textContent = lines[this.lineIndex];
     this.choices.replaceChildren();
 
-    if (this.lineIndex < data.lines.length - 1) {
+    if (this.lineIndex < lines.length - 1) {
       this.addChoice("Continue", () => {
         this.lineIndex += 1;
         this.renderNpcLine();
       });
+      return;
+    }
+
+    if (this.storyDecisionId) {
+      const recorded = this.quests.getStoryDecision(this.storyDecisionId);
+      if (recorded) {
+        this.text.textContent = recorded.consequence;
+        this.addChoice("Close conversation", () => this.close());
+        return;
+      }
+      this.renderStoryChoices(data, next, isMissionConversation);
       return;
     }
 
@@ -102,24 +172,82 @@ class DialogueSystem {
       : this.currentNpc.id === "suspicious-employee"
         ? data.choice
         : "Thanks. I'll keep this information in mind.";
-    this.addChoice(choiceText, () => {
-      let updated = false;
-      if (isMissionConversation) {
-        updated = this.quests.completeObjective(next.id);
-      }
-      if (data.item) this.inventory.collect(data.item);
-      this.close();
-      if (isMissionConversation && !updated) {
-        this.onChange({ type: "objective-locked" });
-      } else {
-        this.onChange({ type: "npc-conversation", npc: this.currentNpc });
-      }
+    this.addChoice(choiceText, () =>
+      this.finishNpcConversation(data, next, isMissionConversation)
+    );
+    this.addChoice("End conversation", () => this.close());
+  }
+
+  decisionForObjective(objectiveId) {
+    return {
+      "talk-team-leader": "initial_response",
+      "talk-network-admin": "evidence_handling",
+      "talk-daniel-final": "interview_approach"
+    }[objectiveId] || null;
+  }
+
+  renderStoryChoices(data, next, isMissionConversation) {
+    const decision = STORY_DECISION_DATA[this.storyDecisionId];
+    this.text.textContent = this.storyDecisionId === "initial_response"
+      ? "What do you do with the unverified alert?"
+      : this.storyDecisionId === "evidence_handling"
+        ? "How should the personal device be handled?"
+        : "How will you conduct the interview?";
+    decision.choices.forEach(choice => {
+      this.addChoice(choice.label, () => {
+        const recorded = this.quests.recordStoryDecision(this.storyDecisionId, choice.id);
+        if (!recorded) return;
+        this.kind.textContent = "PLAYER DECISION · " + this.currentNpc.role.toUpperCase();
+        this.speaker.textContent = this.currentNpc.name;
+        this.text.textContent = recorded.consequence;
+        this.choices.replaceChildren();
+        this.addChoice("Continue", () => {
+          this.finishNpcConversation(data, next, isMissionConversation);
+        });
+      });
     });
     this.addChoice("End conversation", () => this.close());
   }
 
+  finishNpcConversation(data, next, isMissionConversation) {
+    const npc = this.currentNpc;
+    const updated = isMissionConversation
+      ? this.quests.completeObjective(next.id) : false;
+    if (data.item) this.inventory.collect(data.item);
+    this.close();
+    if (isMissionConversation && !updated) {
+      this.onChange({ type: "objective-locked" });
+    } else {
+      this.onChange({ type: "npc-conversation", npc });
+    }
+  }
+
+  drawPortrait(npc) {
+    const context = this.portrait.getContext("2d");
+    context.clearRect(0, 0, this.portrait.width, this.portrait.height);
+    if (!npc) {
+      this.portrait.classList.add("hidden");
+      return;
+    }
+    this.portrait.classList.remove("hidden");
+    context.fillStyle = "#0a1923";
+    context.fillRect(0, 0, this.portrait.width, this.portrait.height);
+    context.fillStyle = npc.hair;
+    context.fillRect(26, 13, 44, 18);
+    context.fillStyle = npc.skin;
+    context.fillRect(29, 23, 38, 35);
+    context.fillStyle = npc.shirt;
+    context.fillRect(18, 59, 60, 33);
+    context.fillStyle = npc.accent;
+    context.fillRect(43, 61, 10, 28);
+    context.fillStyle = "#172533";
+    context.fillRect(37, 38, 5, 4);
+    context.fillRect(54, 38, 5, 4);
+  }
+
   openObject(object, onInspect) {
     this.mode = "object";
+    this.drawPortrait(null);
     this.panel.classList.remove("is-correct", "is-incorrect");
     this.clearChallengeEvidence();
     this.currentObject = object;
@@ -153,6 +281,7 @@ class DialogueSystem {
 
   renderChallenge(challenge, emergency) {
     this.mode = emergency ? "emergency" : "challenge";
+    this.drawPortrait(null);
     this.panel.classList.remove("is-correct", "is-incorrect");
     this.currentObject = null;
     this.activeChallenge = challenge;
@@ -366,6 +495,8 @@ class DialogueSystem {
     this.currentNpc = null;
     this.currentObject = null;
     this.activeChallenge = null;
+    this.storyDecisionId = null;
+    this.drawPortrait(null);
     this.clearChallengeEvidence();
     this.panel.classList.add("hidden");
   }
