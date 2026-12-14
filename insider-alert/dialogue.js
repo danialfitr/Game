@@ -94,6 +94,14 @@ const NPC_DIALOGUE = {
       ];
     },
     choice: "I'll record your account and compare it with the verified evidence."
+  },
+  "tutorial-coach": {
+    lines: [
+      "Welcome to the SecureTech Training Wing! You've already mastered basic movement.",
+      "Press E (or tap INTERACT) near staff and marked terminals to gather clues. Next, check your Mission Tracker and inspect the Training Terminal."
+    ],
+    choice: "Got it! Assign my training mission.",
+    item: "training-handbook"
   }
 };
 
@@ -118,6 +126,8 @@ class DialogueSystem {
     this.sequenceOrder = [];
     this.lineIndex = 0;
     this.storyDecisionId = null;
+    this.customChallengeHandler = null;
+    this.customCompleteCallback = null;
   }
 
   openNpc(npc) {
@@ -275,6 +285,16 @@ class DialogueSystem {
   openEmergencyChallenge() {
     if (this.quests.emergencyStage !== "investigate") return false;
     this.renderChallenge(EMERGENCY_CHALLENGE, true);
+    this.onChange({ type: "challenge-open" });
+    return true;
+  }
+
+  openCustomChallenge(challenge, onComplete = () => {}) {
+    this.customChallengeHandler = challenge;
+    this.customCompleteCallback = onComplete;
+    this.renderChallenge(challenge, false);
+    this.mode = "tutorial";
+    this.speaker.textContent = "Training Challenge";
     this.onChange({ type: "challenge-open" });
     return true;
   }
@@ -444,6 +464,38 @@ class DialogueSystem {
   }
 
   answerChallenge(answer) {
+    if (this.mode === "tutorial" && this.customChallengeHandler) {
+      const challenge = this.customChallengeHandler;
+      const isCorrect = answer === challenge.correct;
+      this.panel.classList.toggle("is-correct", isCorrect);
+      this.panel.classList.toggle("is-incorrect", !isCorrect);
+      this.kind.textContent = isCorrect
+        ? "CORRECT DECISION · TRAINING COMPLETE"
+        : "INCORRECT DECISION · TRY AGAIN";
+      this.speaker.textContent = isCorrect ? "Good security decision" : "Learning feedback";
+      this.text.textContent = isCorrect
+        ? challenge.explanation
+        : (challenge.consequences && challenge.consequences[answer]) || challenge.explanation;
+      this.choices.replaceChildren();
+      if (isCorrect) {
+        this.addChoice("Continue", () => {
+          const callback = this.customCompleteCallback;
+          this.close();
+          if (callback) callback();
+        });
+      } else {
+        this.addChoice("Try again", () => {
+          this.renderChallenge(challenge, false);
+          this.mode = "tutorial";
+          this.speaker.textContent = "Training Challenge";
+        });
+      }
+      this.onChange({
+        type: isCorrect ? "correct-answer" : "incorrect-answer",
+        tutorial: true
+      });
+      return;
+    }
     const emergency = this.mode === "emergency";
     const result = emergency
       ? this.quests.answerEmergencyChallenge(answer)
@@ -496,6 +548,8 @@ class DialogueSystem {
     this.currentObject = null;
     this.activeChallenge = null;
     this.storyDecisionId = null;
+    this.customChallengeHandler = null;
+    this.customCompleteCallback = null;
     this.drawPortrait(null);
     this.clearChallengeEvidence();
     this.panel.classList.add("hidden");

@@ -13,13 +13,30 @@
       <p class="eyebrow">SECURETECH SOLUTIONS</p>
       <h1>INSIDER ALERT</h1>
       <h2>The Trusted Employee</h2>
-      <button id="start-button" type="button">New Game</button>
+      <p id="menu-learning-status" class="menu-learning-status">LEARNING CENTER REQUIRED TO UNLOCK STORY MODE</p>
+      <button id="learning-center-button" type="button">Learning Center</button>
+      <button id="start-button" type="button">Story Mode</button>
       <button id="continue-button" type="button">Continue Game</button>
       <button id="main-menu-shop-button" type="button">Security Store</button>
       <button id="main-menu-side-quests-button" type="button">Side Quests</button>
       <button id="settings-button" type="button">Settings</button>
       <button class="sound-toggle" type="button" aria-pressed="false">Sound: On</button>
       <button id="exit-button" type="button">Exit Game</button>
+    </section>
+    <section id="learning-center-panel" class="panel dialog-panel learning-panel hidden"
+      role="dialog" aria-modal="true" aria-labelledby="learning-title">
+      <div class="dialog-card learning-card">
+        <header class="side-quests-header">
+          <div>
+            <p id="learning-eyebrow" class="eyebrow">SECURETECH CYBERSECURITY ACADEMY</p>
+            <h2 id="learning-title">Learning Center</h2>
+          </div>
+          <button id="learning-close-button" class="shop-close-button" type="button"
+            aria-label="Close Learning Center">×</button>
+        </header>
+        <div id="learning-progress-track" class="learning-progress-track" aria-label="Learning progress"></div>
+        <div id="learning-body" class="learning-body"></div>
+      </div>
     </section>
     <section id="story-intro-panel" class="panel dialog-panel story-intro-panel hidden"
       role="dialog" aria-modal="true" aria-labelledby="story-intro-title">
@@ -190,6 +207,15 @@
       <canvas id="minimap-canvas" width="220" height="140" aria-label="Office minimap"></canvas>
     </button>
     <div id="mission-notification" class="mission-notification hidden" role="status" aria-live="polite"></div>
+    <aside id="tutorial-banner" class="tutorial-banner hidden" aria-live="polite">
+      <div class="tutorial-banner-head">
+        <span id="tutorial-step-badge" class="tutorial-step-badge">STEP A</span>
+        <strong id="tutorial-step-title">Movement Controls</strong>
+        <button id="tutorial-exit-button" class="tutorial-exit-button" type="button">Exit</button>
+      </div>
+      <p id="tutorial-step-instruction"></p>
+      <div id="tutorial-step-checks" class="tutorial-step-checks"></div>
+    </aside>
     <p id="desktop-hint" class="desktop-hint hidden">WASD / ARROWS: MOVE · E: INTERACT · I: INVENTORY · ESC: MENU</p>
     <section id="rotate-hint" class="rotate-hint hidden" role="status" aria-live="polite">
       <span class="rotate-phone-icon" aria-hidden="true"><span></span></span>
@@ -219,6 +245,7 @@
   <script src="dialogue.js"></script>
   <script src="navigation.js"></script>
   <script src="audio.js?v=2"></script>
+  <script src="learning.js"></script>
   <script src="ui.js"></script>
   <script src="game.js?v=7"></script>
 </body>

@@ -2,18 +2,62 @@ const canvas = document.getElementById("game-canvas");
 const ctx = canvas.getContext("2d", { alpha: false });
 ctx.imageSmoothingEnabled = false;
 
-const world = new World();
-const startPosition = { x: 8 * world.tileSize, y: 7 * world.tileSize };
+const mainWorld = new World();
+const tutorialWorld = new TutorialWorld();
+let world = mainWorld;
+const startPosition = { x: 8 * mainWorld.tileSize, y: 7 * mainWorld.tileSize };
+const tutorialStartPosition = { x: 7 * tutorialWorld.tileSize, y: 6 * tutorialWorld.tileSize };
 const player = new Player(startPosition.x, startPosition.y);
 const ui = new UI();
 const keys = new Set();
 const touchInput = { x: 0, y: 0 };
 const camera = { x: 0, y: 0 };
-const npcs = NPC_ROSTER;
+const mainNpcs = NPC_ROSTER;
+const tutorialNpcs = [
+  new NPC({
+    id: "tutorial-coach",
+    name: "Coach Kai",
+    role: "Security Trainer",
+    shortName: "COACH",
+    x: 4 * tutorialWorld.tileSize,
+    y: 4 * tutorialWorld.tileSize + 4,
+    skin: "#d6b08a",
+    hair: "#2b3042",
+    shirt: "#24665f",
+    accent: "#c8ec64"
+  })
+];
+let npcs = mainNpcs;
 const SAVE_KEY = "insider-alert-save-v1";
-const allOfficeLocations = world.rooms.map(room => room.name);
+const allOfficeLocations = mainWorld.rooms.map(room => room.name);
 const soundFx = new SoundFX();
 
+const TUTORIAL_CHALLENGE = {
+  mode: "tutorial",
+  scenario: "You notice an unlabelled USB flash drive on a shared office desk near confidential project folders. What is the safest action?",
+  learning: "Training Challenge · Security Decision",
+  facts: [
+    ["Location", "Shared Training Desk"],
+    ["Item", "Unlabelled personal USB flash drive"],
+    ["Policy", "Only authorized devices may connect to SecureTech systems"]
+  ],
+  answers: [
+    "A. Plug it into your workstation to check whose files are on it.",
+    "B. Leave it disconnected and report it through the approved security channel.",
+    "C. Take it home and open it on a personal laptop."
+  ],
+  correct: 1,
+  explanation: "Correct! Never plug unknown removable media into company or personal devices. Report it through the approved security channel.",
+  consequences: [
+    "Plugging in an unknown USB risks malware and policy violations. Report it instead.",
+    "",
+    "Taking unknown media home creates additional security and confidentiality risks. Report it to Security."
+  ]
+};
+
+let mainQuests = null;
+let mainInventory = null;
+let mainNavigation = null;
 let quests = null;
 let sideQuests = null;
 let sideQuestUI = null;
@@ -21,6 +65,11 @@ let inventory = null;
 let securityStore = null;
 let dialogue = null;
 let navigation = null;
+let learning = null;
+let learningUI = null;
+let tutorialActive = false;
+let tutorialSession = null;
+let savedMainPlayer = null;
 let running = false;
 let paused = false;
 let inventoryOpen = false;
@@ -199,9 +248,10 @@ function loop(time) {
   lastTime = time;
   if (running && !paused && !storyIntroOpen && !inventoryOpen && !journalOpen &&
       !securityStore.isOpen && !sideQuestUI.isOpen && !settingsOpen &&
-      !dialogue.isOpen && !finalResultsOpen) {
+      !(learningUI && learningUI.isOpen) && !dialogue.isOpen && !finalResultsOpen) {
     player.update(deltaSeconds, keys, world, touchInput);
     soundFx.updateFootsteps(player.moving, deltaSeconds);
+    if (tutorialActive) updateTutorialMovement();
     updateCamera();
     updateNavigation(time);
     if (time - lastSaveTime > 2500) {
@@ -302,9 +352,16 @@ function handleInventoryChange(event) {
   }
 }
 
-function handleStoreChange() {
+function handleStoreChange(event) {
   player.appearance = securityStore.getAppearance();
-  ui.setScore(quests.score);
+  ui.setScore(mainQuests.score);
+  if (event && event.type === "close" && tutorialActive &&
+      tutorialSession && tutorialSession.stepId === "store" &&
+      tutorialSession.storeOpened) {
+    learning.completeTutorialStep("store");
+    soundFx.play("correct");
+    advanceTutorialStep("pauseInventory");
+  }
   saveProgress(false);
 }
 
@@ -357,15 +414,27 @@ function openStore() {
   if (!securityStore) return;
   keys.clear();
   resetJoystick();
+  if (tutorialActive && tutorialSession && tutorialSession.stepId === "store") {
+    tutorialSession.storeOpened = true;
+    updateTutorialBanner();
+  }
   securityStore.open();
 }
 
+function openLearningCenter(view = "dashboard") {
+  if (!learningUI) return;
+  keys.clear();
+  resetJoystick();
+  learningUI.open(view);
+}
+
 function initializeSystems(saved = {}) {
-  quests = new QuestSystem(saved, handleQuestChange);
-  sideQuests = new SideQuestSystem(saved.sideQuests, quests, handleSideQuestChange);
+  mainQuests = new QuestSystem(saved, handleQuestChange);
+  quests = mainQuests;
+  sideQuests = new SideQuestSystem(saved.sideQuests, mainQuests, handleSideQuestChange);
   if (!sideQuestUI) {
     sideQuestUI = new SideQuestUI(sideQuests, {
-      isInGame: () => running,
+      isInGame: () => running && !tutorialActive,
       onChange: event => {
         if (event.type === "incorrect-answer") soundFx.play("incorrect");
       }
@@ -380,26 +449,52 @@ function initializeSystems(saved = {}) {
     ...savedShopItems,
     "default-security-uniform"
   ];
-  inventory = new Inventory(inventoryItems, handleInventoryChange);
-  securityStore = new SecurityStore(saved.shop, quests, inventory, handleStoreChange);
+  mainInventory = new Inventory(inventoryItems, handleInventoryChange);
+  inventory = mainInventory;
+  securityStore = new SecurityStore(saved.shop, mainQuests, mainInventory, handleStoreChange);
   player.appearance = securityStore.getAppearance();
   dialogue = new DialogueSystem({
-    quests,
-    inventory,
+    quests: mainQuests,
+    inventory: mainInventory,
     onChange: event => {
       if (event.type === "correct-answer" || event.type === "incorrect-answer" ||
           event.type === "story-decision") {
         handleQuestChange(event);
+      } else if (event.type === "npc-conversation" && tutorialActive &&
+          event.npc && event.npc.id === "tutorial-coach") {
+        onTutorialCoachTalked();
       }
     }
   });
-  navigation = new Navigation(world, document.getElementById("minimap-canvas"));
+  mainNavigation = new Navigation(mainWorld, document.getElementById("minimap-canvas"));
+  navigation = mainNavigation;
+  learning = new LearningSystem(saved.learning || {}, mainQuests, () => {
+    ui.setScore(mainQuests.score);
+    ui.updateLearningMenuState(learning.storyModeUnlocked, learning.overallProgressPercent);
+    saveProgress(false);
+  });
+  if (!learningUI) {
+    learningUI = new LearningCenterUI(learning, {
+      onPlaySound: kind => soundFx.play(kind),
+      onNotify: msg => ui.showToast(msg),
+      onStartTutorial: () => startTutorialMode(),
+      onStartStoryMode: () => {
+        void startStoryModeFromLearning();
+      },
+      onReturnToMenu: () => {
+        ui.showMainMenu();
+      }
+    });
+  } else {
+    learningUI.setSystem(learning);
+  }
   unlockedLocations = Array.isArray(saved.unlockedLocations)
     ? allOfficeLocations.filter(location => saved.unlockedLocations.includes(location))
     : [...allOfficeLocations];
   if (!unlockedLocations.length) unlockedLocations = [...allOfficeLocations];
-  ui.setScore(quests.score);
-  ui.renderQuest(quests);
+  ui.setScore(mainQuests.score);
+  ui.renderQuest(mainQuests);
+  ui.updateLearningMenuState(learning.storyModeUnlocked, learning.overallProgressPercent);
   updateNavigation();
 }
 
@@ -491,18 +586,354 @@ function persistNativeSave(serialized) {
   return nativeSaveQueue;
 }
 
+function hasStoryProgress(saved) {
+  if (!saved) return false;
+  return Boolean(
+    saved.storyIntroSeen === true ||
+    (Array.isArray(saved.completedMissions) && saved.completedMissions.length > 0) ||
+    saved.storyStarted === true
+  );
+}
+
+function createTutorialQuests() {
+  const progress = {
+    "talk-coach": false,
+    "inspect-terminal": false,
+    challengeComplete: false
+  };
+  const mission = {
+    id: 0,
+    title: "Training Wing",
+    description: "Practice talking to staff, following objectives, and solving a security challenge.",
+    learningSummary: "Great job completing your SecureTech Academy field training.",
+    objectives: [
+      { id: "talk-coach", text: "Talk to Coach Kai using E / INTERACT.", npcId: "tutorial-coach" },
+      { id: "inspect-terminal", text: "Inspect the Training Terminal.", objectId: "training-terminal" }
+    ],
+    challengeObjectId: "training-terminal",
+    challenge: TUTORIAL_CHALLENGE
+  };
+  return {
+    isTutorial: true,
+    state: { currentMission: 0 },
+    get score() { return mainQuests ? mainQuests.score : 0; },
+    spendPoints(amount) { return mainQuests ? mainQuests.spendPoints(amount) : false; },
+    awardLearningPoints(amount) { return mainQuests ? mainQuests.awardLearningPoints(amount) : false; },
+    get activeMission() { return progress.challengeComplete ? null : mission; },
+    get currentChapter() { return "T"; },
+    get emergencyActive() { return false; },
+    get emergencyStage() { return "none"; },
+    get pendingDecision() { return null; },
+    get overallProgressPercent() { return this.missionProgressPercent(0); },
+    missionProgressPercent() {
+      const done = (progress["talk-coach"] ? 1 : 0) +
+        (progress["inspect-terminal"] ? 1 : 0) +
+        (progress.challengeComplete ? 1 : 0);
+      return Math.round((done / 3) * 100);
+    },
+    missionProgress() { return progress; },
+    visitRoom() { return false; },
+    wasObjectCompleted(id) {
+      return id === "training-terminal" && progress["inspect-terminal"];
+    },
+    wasNpcObjectiveCompleted(id) {
+      return id === "tutorial-coach" && progress["talk-coach"];
+    },
+    getNextObjective() {
+      if (!progress["talk-coach"]) return mission.objectives[0];
+      if (!progress["inspect-terminal"]) return mission.objectives[1];
+      if (!progress.challengeComplete) {
+        return {
+          id: "tutorial-challenge",
+          text: "Solve the Security Challenge at the Training Terminal.",
+          objectId: "training-terminal",
+          isChallenge: true
+        };
+      }
+      return null;
+    },
+    canStartChallenge() {
+      return progress["talk-coach"] && progress["inspect-terminal"] && !progress.challengeComplete;
+    },
+    completeObjective(id) {
+      if (id === "talk-coach" && !progress["talk-coach"]) {
+        progress["talk-coach"] = true;
+        soundFx.play("interact");
+        ui.renderQuest(this);
+        updateNavigation();
+        return true;
+      }
+      if (id === "inspect-terminal" && progress["talk-coach"] && !progress["inspect-terminal"]) {
+        progress["inspect-terminal"] = true;
+        soundFx.play("interact");
+        learning.completeTutorialStep("mission");
+        advanceTutorialStep("challenge");
+        ui.renderQuest(this);
+        updateNavigation();
+        return true;
+      }
+      return false;
+    },
+    finishChallenge() {
+      if (!this.canStartChallenge()) return false;
+      progress.challengeComplete = true;
+      learning.completeTutorialStep("challenge");
+      ui.showMissionNotification("SECURITY CHALLENGE COMPLETE");
+      soundFx.play("mission");
+      advanceTutorialStep("store");
+      ui.renderQuest(this);
+      updateNavigation();
+      return true;
+    }
+  };
+}
+
+function startTutorialMode() {
+  requestLandscapeOrientation();
+  if (learningUI && learningUI.isOpen) learningUI.close();
+  securityStore.close();
+  sideQuestUI.close();
+  closeSettings();
+  dialogue.close();
+
+  if (!tutorialActive) {
+    savedMainPlayer = {
+      x: player.x,
+      y: player.y,
+      direction: player.direction
+    };
+  }
+
+  tutorialActive = true;
+  world = tutorialWorld;
+  npcs = tutorialNpcs;
+  quests = createTutorialQuests();
+  inventory = new Inventory([], event => {
+    if (event.type === "item-collected") {
+      soundFx.play("interact");
+      ui.showToast("Collected: " + event.item.name);
+    }
+  });
+  navigation = new Navigation(tutorialWorld, document.getElementById("minimap-canvas"));
+  dialogue.quests = quests;
+  dialogue.inventory = inventory;
+
+  player.x = tutorialStartPosition.x;
+  player.y = tutorialStartPosition.y;
+  player.direction = "down";
+  player.animationTime = 0;
+
+  let startStep = "movement";
+  if (!learning.tutorialCompleted) {
+    const steps = learning.state.tutorial.steps;
+    if (steps.movement && !steps.interaction) startStep = "interaction";
+    else if (steps.interaction && !steps.mission) {
+      quests.missionProgress(0)["talk-coach"] = true;
+      inventory.collect("training-handbook");
+      startStep = "mission";
+    } else if (steps.mission && !steps.challenge) {
+      quests.missionProgress(0)["talk-coach"] = true;
+      quests.missionProgress(0)["inspect-terminal"] = true;
+      inventory.collect("training-handbook");
+      startStep = "challenge";
+    } else if (steps.challenge && !steps.store) {
+      quests.missionProgress(0)["talk-coach"] = true;
+      quests.missionProgress(0)["inspect-terminal"] = true;
+      quests.missionProgress(0).challengeComplete = true;
+      inventory.collect("training-handbook");
+      startStep = "store";
+    } else if (steps.store && !steps.pauseInventory) {
+      quests.missionProgress(0)["talk-coach"] = true;
+      quests.missionProgress(0)["inspect-terminal"] = true;
+      quests.missionProgress(0).challengeComplete = true;
+      inventory.collect("training-handbook");
+      startStep = "pauseInventory";
+    }
+  }
+
+  tutorialSession = {
+    stepId: startStep,
+    dirs: { up: false, down: false, left: false, right: false },
+    storeOpened: false,
+    inventoryOpened: false,
+    inventoryDone: false,
+    pauseOpened: false,
+    pauseDone: false
+  };
+
+  running = true;
+  paused = false;
+  inventoryOpen = false;
+  journalOpen = false;
+  finalResultsOpen = false;
+  missionCompleteOpen = false;
+  emergencyAlertOpen = false;
+  storyIntroOpen = false;
+  ui.hideInventory();
+  ui.hideStoryIntro();
+  ui.hideJournal();
+  ui.hideResults();
+  ui.hideMissionComplete();
+  ui.hideEmergencyAlert();
+  ui.hideMissionNotification();
+  ui.showGame();
+  ui.renderQuest(quests);
+  ui.setScore(mainQuests.score);
+  updateCamera(true);
+  updateNavigation();
+  updateTutorialBanner();
+  soundFx.unlock();
+  canvas.focus({ preventScroll: true });
+}
+
+function exitTutorialMode(openDashboard = true) {
+  if (!tutorialActive) return;
+  tutorialActive = false;
+  tutorialSession = null;
+  running = false;
+  paused = false;
+  inventoryOpen = false;
+  journalOpen = false;
+  keys.clear();
+  resetJoystick();
+  securityStore.close();
+  dialogue.close();
+  ui.hideInventory();
+  ui.hidePause();
+  ui.hideTutorialBanner();
+  ui.hideMissionNotification();
+
+  world = mainWorld;
+  npcs = mainNpcs;
+  quests = mainQuests;
+  inventory = mainInventory;
+  navigation = mainNavigation;
+  dialogue.quests = mainQuests;
+  dialogue.inventory = mainInventory;
+  if (savedMainPlayer) {
+    player.x = savedMainPlayer.x;
+    player.y = savedMainPlayer.y;
+    player.direction = savedMainPlayer.direction;
+    savedMainPlayer = null;
+  }
+  ui.showMainMenu();
+  ui.showContinue(hasStoryProgress(mainQuests.saveState()));
+  ui.updateLearningMenuState(learning.storyModeUnlocked, learning.overallProgressPercent);
+  if (openDashboard && learningUI) {
+    learningUI.open("dashboard");
+  }
+}
+
+function advanceTutorialStep(nextStepId) {
+  if (!tutorialActive || !tutorialSession) return;
+  tutorialSession.stepId = nextStepId;
+  updateTutorialBanner();
+  saveProgress(false);
+}
+
+function updateTutorialMovement() {
+  if (!tutorialSession || tutorialSession.stepId !== "movement" || !player.moving) return;
+  let dx = 0;
+  let dy = 0;
+  if (keys.has("w") || keys.has("arrowup")) dy -= 1;
+  if (keys.has("s") || keys.has("arrowdown")) dy += 1;
+  if (keys.has("a") || keys.has("arrowleft")) dx -= 1;
+  if (keys.has("d") || keys.has("arrowright")) dx += 1;
+  dx += touchInput.x;
+  dy += touchInput.y;
+
+  let changed = false;
+  if (dx < -0.25 && !tutorialSession.dirs.left) { tutorialSession.dirs.left = true; changed = true; }
+  if (dx > 0.25 && !tutorialSession.dirs.right) { tutorialSession.dirs.right = true; changed = true; }
+  if (dy < -0.25 && !tutorialSession.dirs.up) { tutorialSession.dirs.up = true; changed = true; }
+  if (dy > 0.25 && !tutorialSession.dirs.down) { tutorialSession.dirs.down = true; changed = true; }
+
+  if (changed) {
+    updateTutorialBanner();
+    const dirs = tutorialSession.dirs;
+    if (dirs.up && dirs.down && dirs.left && dirs.right) {
+      learning.completeTutorialStep("movement");
+      ui.showMissionNotification("MOVEMENT COMPLETE · NEXT: TALK TO COACH KAI");
+      soundFx.play("correct");
+      advanceTutorialStep("interaction");
+    }
+  }
+}
+
+function onTutorialCoachTalked() {
+  if (!tutorialActive || !tutorialSession || tutorialSession.stepId !== "interaction") return;
+  quests.completeObjective("talk-coach");
+  learning.completeTutorialStep("interaction");
+  soundFx.play("correct");
+  advanceTutorialStep("mission");
+}
+
+function checkTutorialPauseInventoryDone() {
+  if (!tutorialActive || !tutorialSession || tutorialSession.stepId !== "pauseInventory") return;
+  if (tutorialSession.inventoryDone && tutorialSession.pauseDone && !paused && !inventoryOpen) {
+    completeTutorialSession();
+  }
+}
+
+function completeTutorialSession() {
+  if (!tutorialActive) return;
+  learning.finishTutorial();
+  soundFx.play("complete");
+  saveProgress(false);
+  exitTutorialMode(false);
+  if (learningUI) learningUI.openCompletion();
+}
+
+function updateTutorialBanner() {
+  if (!tutorialActive || !tutorialSession) {
+    ui.hideTutorialBanner();
+    return;
+  }
+  const step = TUTORIAL_STEPS.find(item => item.id === tutorialSession.stepId);
+  if (!step) return;
+  const instruction = ui.touchDevice ? step.touchInstruction : step.desktopInstruction;
+  let checks = [];
+  if (step.id === "movement") {
+    checks = [
+      { label: "Up", done: tutorialSession.dirs.up },
+      { label: "Down", done: tutorialSession.dirs.down },
+      { label: "Left", done: tutorialSession.dirs.left },
+      { label: "Right", done: tutorialSession.dirs.right }
+    ];
+  } else if (step.id === "store") {
+    checks = [
+      { label: "Open Store", done: tutorialSession.storeOpened },
+      { label: "Close Store after viewing", done: false }
+    ];
+  } else if (step.id === "pauseInventory") {
+    checks = [
+      { label: "Open & Close Items", done: tutorialSession.inventoryDone },
+      { label: "Pause & Resume Menu", done: tutorialSession.pauseDone }
+    ];
+  }
+  ui.showTutorialBanner(step, instruction, checks);
+}
+
 function saveProgress(showMessage = true) {
-  if (!quests || !sideQuests || !inventory || !securityStore) return false;
-  const state = quests.saveState();
+  if (!mainQuests || !sideQuests || !mainInventory || !securityStore) return false;
+  const state = mainQuests.saveState();
+  const savePosition = tutorialActive && savedMainPlayer
+    ? { x: savedMainPlayer.x, y: savedMainPlayer.y }
+    : { x: player.x, y: player.y };
+  const saveDirection = tutorialActive && savedMainPlayer
+    ? savedMainPlayer.direction
+    : player.direction;
   const save = {
     version: 3,
     ...state,
-    position: { x: player.x, y: player.y },
-    direction: player.direction,
-    inventoryItems: inventory.ids,
+    storyStarted: hasStoryProgress(state),
+    position: savePosition,
+    direction: saveDirection,
+    inventoryItems: mainInventory.ids,
     shop: securityStore.saveState(),
     sideQuests: sideQuests.saveState(),
-    unlockedLocations
+    unlockedLocations,
+    learning: learning ? learning.saveState() : {}
   };
   const serialized = JSON.stringify(save);
   let browserSaved = false;
@@ -517,7 +948,9 @@ function saveProgress(showMessage = true) {
   }
   const nativeStorage = window.insiderAlertNative;
   const nativeWrite = persistNativeSave(serialized);
-  if (browserSaved || (nativeStorage && nativeStorage.isNative)) ui.showContinue(true);
+  if (browserSaved || (nativeStorage && nativeStorage.isNative)) {
+    ui.showContinue(hasStoryProgress(save));
+  }
   if (showMessage) {
     if (nativeStorage && nativeStorage.isNative) {
       nativeWrite.then(saved => {
@@ -530,11 +963,48 @@ function saveProgress(showMessage = true) {
   return browserSaved || Boolean(nativeStorage && nativeStorage.isNative);
 }
 
+async function startStoryModeFromLearning() {
+  requestLandscapeOrientation();
+  if (startupPromise) await startupPromise;
+  const saved = await loadSavedProgress();
+  if (saved && hasStoryProgress(saved)) {
+    await continueGame();
+    return;
+  }
+  if (tutorialActive) exitTutorialMode(false);
+  player.x = startPosition.x;
+  player.y = startPosition.y;
+  player.direction = "down";
+  player.animationTime = 0;
+  lastRoom = "";
+  unlockedLocations = [...allOfficeLocations];
+  const preservedLearning = learning ? learning.saveState() : {};
+  const preservedShop = securityStore ? securityStore.saveState() : {};
+  const preservedScore = mainQuests ? mainQuests.score : 0;
+  initializeSystems({
+    missionSetVersion: 3,
+    score: preservedScore,
+    shop: preservedShop,
+    learning: preservedLearning
+  });
+  soundFx.unlock();
+  beginGame();
+  openStoryIntro();
+  saveProgress(false);
+}
+
 async function startNewGame() {
   requestLandscapeOrientation();
   if (startupPromise) await startupPromise;
-  if (await loadSavedProgress() &&
-      !window.confirm("Start a new game? This will replace the saved progress on this device.")) {
+  if (tutorialActive) exitTutorialMode(false);
+  if (learning && !learning.storyModeUnlocked) {
+    ui.showToast("Complete the Learning Center, Knowledge Check, and Tutorial to unlock Story Mode.");
+    openLearningCenter("dashboard");
+    return;
+  }
+  const existingSave = await loadSavedProgress();
+  if (existingSave && hasStoryProgress(existingSave) &&
+      !window.confirm("Start a new Story Mode game? Your Learning Center completion and unlocked cosmetics will be kept, but story chapters will reset.")) {
     return;
   }
   player.x = startPosition.x;
@@ -543,12 +1013,17 @@ async function startNewGame() {
   player.animationTime = 0;
   lastRoom = "";
   unlockedLocations = [...allOfficeLocations];
-  initializeSystems({});
-  try {
-    localStorage.removeItem(SAVE_KEY);
-  } catch (error) {
-    console.warn("Unable to clear the previous save.", error);
-  }
+  const preservedLearning = learning ? learning.saveState() : {};
+  const preservedShop = securityStore ? securityStore.saveState() : {};
+  const preservedScore = existingSave && hasStoryProgress(existingSave)
+    ? 0
+    : (mainQuests ? mainQuests.score : 0);
+  initializeSystems({
+    missionSetVersion: 3,
+    score: preservedScore,
+    shop: preservedShop,
+    learning: preservedLearning
+  });
   soundFx.unlock();
   beginGame();
   openStoryIntro();
@@ -559,14 +1034,15 @@ async function continueGame() {
   requestLandscapeOrientation();
   if (startupPromise) await startupPromise;
   const saved = await loadSavedProgress();
-  if (!saved) {
-    ui.showToast("No saved progress was found.");
+  if (!saved || !hasStoryProgress(saved)) {
+    ui.showToast("No saved story progress was found.");
     ui.showContinue(false);
     return;
   }
+  if (tutorialActive) exitTutorialMode(false);
   player.x = saved.position.x;
   player.y = saved.position.y;
-  if (world.isBlocked(player)) {
+  if (mainWorld.isBlocked(player)) {
     player.x = startPosition.x;
     player.y = startPosition.y;
   }
@@ -576,10 +1052,15 @@ async function continueGame() {
   initializeSystems(saved);
   soundFx.unlock();
   beginGame();
-  if (!quests.storyIntroSeen) openStoryIntro();
+  if (!mainQuests.storyIntroSeen) openStoryIntro();
 }
 
 function returnToTitle() {
+  if (tutorialActive) {
+    saveProgress(false);
+    exitTutorialMode(false);
+    return;
+  }
   if (!running) return;
   saveProgress(false);
   running = false;
@@ -603,8 +1084,10 @@ function returnToTitle() {
   ui.hideEmergencyAlert();
   ui.hideResults();
   ui.hideMissionNotification();
+  ui.hideTutorialBanner();
   ui.showMainMenu();
-  ui.showContinue(true);
+  ui.showContinue(hasStoryProgress(mainQuests.saveState()));
+  ui.updateLearningMenuState(learning.storyModeUnlocked, learning.overallProgressPercent);
 }
 
 async function exitGame() {
@@ -708,8 +1191,7 @@ function togglePause() {
   if (dialogue.isOpen && (quests.pendingDecision || quests.emergencyStage === "decision")) return;
   if (dialogue.isOpen) dialogue.close();
   if (inventoryOpen) {
-    inventoryOpen = false;
-    ui.hideInventory();
+    closeInventory();
   }
   if (journalOpen) {
     journalOpen = false;
@@ -719,19 +1201,32 @@ function togglePause() {
   if (paused) {
     keys.clear();
     resetJoystick();
+    if (tutorialActive && tutorialSession && tutorialSession.stepId === "pauseInventory") {
+      tutorialSession.pauseOpened = true;
+    }
     ui.showPause();
     saveProgress(false);
   } else {
     ui.hidePause();
+    if (tutorialActive && tutorialSession && tutorialSession.stepId === "pauseInventory" &&
+        tutorialSession.pauseOpened) {
+      tutorialSession.pauseDone = true;
+      updateTutorialBanner();
+      checkTutorialPauseInventoryDone();
+    }
   }
 }
 
 function openInventory() {
   if (!running || paused || securityStore.isOpen || sideQuestUI.isOpen ||
-      dialogue.isOpen || finalResultsOpen || settingsOpen) return;
+      dialogue.isOpen || finalResultsOpen || settingsOpen ||
+      (learningUI && learningUI.isOpen)) return;
   inventoryOpen = true;
   keys.clear();
   resetJoystick();
+  if (tutorialActive && tutorialSession && tutorialSession.stepId === "pauseInventory") {
+    tutorialSession.inventoryOpened = true;
+  }
   inventory.render();
   ui.showInventory();
 }
@@ -739,15 +1234,22 @@ function openInventory() {
 function closeInventory() {
   inventoryOpen = false;
   ui.hideInventory();
+  if (tutorialActive && tutorialSession && tutorialSession.stepId === "pauseInventory" &&
+      tutorialSession.inventoryOpened) {
+    tutorialSession.inventoryDone = true;
+    updateTutorialBanner();
+    checkTutorialPauseInventoryDone();
+  }
 }
 
 function openJournal() {
   if (!running || paused || securityStore.isOpen || sideQuestUI.isOpen ||
-      dialogue.isOpen || finalResultsOpen || settingsOpen) return;
+      dialogue.isOpen || finalResultsOpen || settingsOpen ||
+      (learningUI && learningUI.isOpen)) return;
   journalOpen = true;
   keys.clear();
   resetJoystick();
-  ui.renderJournal(quests);
+  ui.renderJournal(mainQuests);
   ui.showJournal();
 }
 
@@ -757,6 +1259,10 @@ function closeJournal() {
 }
 
 function handleNativeBackButton() {
+  if (learningUI && learningUI.isOpen) {
+    learningUI.close();
+    return false;
+  }
   if (storyIntroOpen) {
     ui.showToast("Complete the story briefing before beginning the investigation.");
     return false;
@@ -865,7 +1371,8 @@ function findNearbyNpc(targetX, targetY) {
 
 function interactAt(targetX, targetY) {
   if (!running || paused || inventoryOpen || journalOpen ||
-      securityStore.isOpen || sideQuestUI.isOpen || settingsOpen || dialogue.isOpen) return;
+      securityStore.isOpen || sideQuestUI.isOpen || settingsOpen ||
+      (learningUI && learningUI.isOpen) || dialogue.isOpen) return;
   const npc = findNearbyNpc(targetX, targetY);
   const object = world.getNearbyObject(player, targetX, targetY);
   const playerCenter = { x: player.x + player.w / 2, y: player.y + player.h / 2 };
@@ -932,7 +1439,13 @@ function interactAt(targetX, targetY) {
     soundFx.play("interact");
     keys.clear();
     resetJoystick();
-    dialogue.openChallenge();
+    if (tutorialActive) {
+      dialogue.openCustomChallenge(TUTORIAL_CHALLENGE, () => {
+        quests.finishChallenge();
+      });
+    } else {
+      dialogue.openChallenge();
+    }
     return;
   }
 
@@ -1035,7 +1548,8 @@ window.addEventListener("keydown", event => {
     event.preventDefault();
   }
   if (key === "escape") {
-    if (storyIntroOpen) ui.showToast("Complete the story briefing before beginning the investigation.");
+    if (learningUI && learningUI.isOpen) learningUI.close();
+    else if (storyIntroOpen) ui.showToast("Complete the story briefing before beginning the investigation.");
     else if (emergencyAlertOpen) ui.showToast("Review the security alert before continuing.");
     else if (missionCompleteOpen) continueFromMissionComplete();
     else if (securityStore && securityStore.isOpen) securityStore.close();
@@ -1048,7 +1562,7 @@ window.addEventListener("keydown", event => {
     else togglePause();
     return;
   }
-  if ((sideQuestUI && sideQuestUI.isOpen) || settingsOpen) return;
+  if ((sideQuestUI && sideQuestUI.isOpen) || (learningUI && learningUI.isOpen) || settingsOpen) return;
   if (key === "i") {
     if (inventoryOpen) closeInventory();
     else openInventory();
@@ -1067,7 +1581,8 @@ window.addEventListener("keyup", event => {
 
 canvas.addEventListener("pointerdown", event => {
   if (!ui.touchDevice || !running || paused || inventoryOpen || journalOpen ||
-      securityStore.isOpen || sideQuestUI.isOpen || settingsOpen || dialogue.isOpen) return;
+      securityStore.isOpen || sideQuestUI.isOpen || settingsOpen ||
+      (learningUI && learningUI.isOpen) || dialogue.isOpen) return;
   const rect = canvas.getBoundingClientRect();
   const targetX = event.clientX - rect.left + camera.x;
   const targetY = event.clientY - rect.top + camera.y;
@@ -1078,6 +1593,12 @@ canvas.addEventListener("pointerdown", event => {
   if (tappedNpc || tappedObject) interactAt(targetX, targetY);
 });
 
+document.getElementById("learning-center-button").addEventListener("click", () => {
+  openLearningCenter("dashboard");
+});
+document.getElementById("tutorial-exit-button").addEventListener("click", () => {
+  exitTutorialMode(true);
+});
 document.getElementById("start-button").addEventListener("click", () => {
   void startNewGame();
 });
@@ -1137,8 +1658,14 @@ bindTouchButton("inventory-button", openInventory);
 bindTouchButton("menu-button", togglePause);
 installJoystick();
 
-window.addEventListener("resize", resizeCanvas);
-window.addEventListener("orientationchange", resizeCanvas);
+window.addEventListener("resize", () => {
+  resizeCanvas();
+  if (tutorialActive) updateTutorialBanner();
+});
+window.addEventListener("orientationchange", () => {
+  resizeCanvas();
+  if (tutorialActive) updateTutorialBanner();
+});
 if (window.visualViewport) {
   window.visualViewport.addEventListener("resize", resizeCanvas);
 }
@@ -1152,7 +1679,7 @@ document.addEventListener("visibilitychange", () => {
 async function initializeApplication() {
   startupPromise = loadSavedProgress();
   const existingSave = await startupPromise;
-  ui.showContinue(Boolean(existingSave));
+  ui.showContinue(hasStoryProgress(existingSave));
   initializeSystems(existingSave || {});
   resizeCanvas();
   startLoop();

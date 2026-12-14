@@ -451,7 +451,7 @@ class QuestSystem {
       achievements: Array.isArray(savedState.achievements)
         ? savedState.achievements.filter(item => knownAchievements.includes(item)) : [],
       score: Number.isFinite(savedState.score)
-        ? Math.max(0, Math.min(405, savedState.score)) : 0,
+        ? Math.max(0, Math.min(485, savedState.score)) : 0,
       emergencyStage: savedEmergencyStage === "decision" ? "investigate" : savedEmergencyStage,
       sideQuestRewards,
       storyIntroSeen: savedState.storyIntroSeen === true,
@@ -582,6 +582,15 @@ class QuestSystem {
     return true;
   }
 
+  awardLearningPoints(amount) {
+    if (!Number.isInteger(amount) || amount <= 0 || this.state.score + amount > 485) {
+      return false;
+    }
+    this.state.score += amount;
+    this.onChange({ type: "learning-points", amount });
+    return true;
+  }
+
   hasSideQuestReward(questId) {
     return this.state.sideQuestRewards.includes(questId);
   }
@@ -589,7 +598,7 @@ class QuestSystem {
   awardSideQuestReward(questId) {
     const quest = SIDE_QUEST_DATA.find(item => item.id === questId);
     if (!quest || this.hasSideQuestReward(questId) ||
-        this.state.score + quest.reward > 405) return false;
+        this.state.score + quest.reward > 485) return false;
     this.state.sideQuestRewards.push(questId);
     this.state.score += quest.reward;
     this.onChange({ type: "side-quest-reward", quest, reward: quest.reward });

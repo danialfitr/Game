@@ -10,6 +10,13 @@ class UI {
     this.touchControls = document.getElementById("touch-controls");
     this.rotateHint = document.getElementById("rotate-hint");
     this.continueButton = document.getElementById("continue-button");
+    this.startButton = document.getElementById("start-button");
+    this.menuLearningStatus = document.getElementById("menu-learning-status");
+    this.tutorialBanner = document.getElementById("tutorial-banner");
+    this.tutorialStepBadge = document.getElementById("tutorial-step-badge");
+    this.tutorialStepTitle = document.getElementById("tutorial-step-title");
+    this.tutorialStepInstruction = document.getElementById("tutorial-step-instruction");
+    this.tutorialStepChecks = document.getElementById("tutorial-step-checks");
     this.toastElement = document.getElementById("toast");
     this.questTracker = document.getElementById("quest-tracker");
     this.questTitle = document.getElementById("quest-title");
@@ -117,7 +124,9 @@ class UI {
       this.emergencyObjectiveLabel.classList.add("hidden");
       return;
     }
-    this.questTitle.textContent = "CHAPTER " + quests.currentChapter + " · " + mission.title.toUpperCase();
+    this.questTitle.textContent = quests.isTutorial
+      ? "TUTORIAL · " + mission.title.toUpperCase()
+      : "CHAPTER " + quests.currentChapter + " · " + mission.title.toUpperCase();
     const percent = quests.missionProgressPercent(mission.id);
     this.missionProgressLabel.textContent = percent + "%";
     this.missionProgressBar.value = percent;
@@ -365,6 +374,38 @@ class UI {
 
   showContinue(hasSave) {
     this.continueButton.classList.toggle("hidden", !hasSave);
+  }
+
+  updateLearningMenuState(unlocked, progressPercent = 0) {
+    if (this.startButton) {
+      this.startButton.textContent = unlocked ? "Story Mode" : "Story Mode (Locked)";
+      this.startButton.classList.toggle("is-locked", !unlocked);
+    }
+    if (this.menuLearningStatus) {
+      this.menuLearningStatus.textContent = unlocked
+        ? "TRAINING COMPLETE · STORY MODE UNLOCKED"
+        : "COMPLETE LEARNING CENTER & TUTORIAL TO UNLOCK STORY MODE (" + progressPercent + "%)";
+      this.menuLearningStatus.classList.toggle("unlocked", unlocked);
+    }
+  }
+
+  showTutorialBanner(step, instruction, checks = []) {
+    if (!this.tutorialBanner) return;
+    this.tutorialStepBadge.textContent = "TUTORIAL · STEP " + step.letter;
+    this.tutorialStepTitle.textContent = step.title;
+    this.tutorialStepInstruction.textContent = instruction;
+    this.tutorialStepChecks.replaceChildren();
+    checks.forEach(check => {
+      const chip = document.createElement("span");
+      chip.className = "tutorial-check-chip" + (check.done ? " done" : "");
+      chip.textContent = (check.done ? "✓ " : "○ ") + check.label;
+      this.tutorialStepChecks.appendChild(chip);
+    });
+    this.tutorialBanner.classList.remove("hidden");
+  }
+
+  hideTutorialBanner() {
+    if (this.tutorialBanner) this.tutorialBanner.classList.add("hidden");
   }
 
   setRoomName(name) {

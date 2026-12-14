@@ -170,7 +170,9 @@ class SecurityStore {
   }
 
   close() {
+    const wasOpen = this.isOpen;
     this.panel.classList.add("hidden");
+    if (wasOpen) this.onChange({ type: "close" });
   }
 
   purchase(itemId) {

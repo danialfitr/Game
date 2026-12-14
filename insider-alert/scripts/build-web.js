@@ -15,6 +15,7 @@ const webFiles = [
   "dialogue.js",
   "navigation.js",
   "audio.js",
+  "learning.js",
   "ui.js",
   "game.js"
 ];

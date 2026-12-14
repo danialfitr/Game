@@ -481,3 +481,50 @@ class World {
     ctx.fillRect(obstacle.x + 6, obstacle.y + 6, obstacle.w - 12, 8);
   }
 }
+
+class TutorialWorld extends World {
+  constructor(tileSize = 48) {
+    super(tileSize);
+  }
+
+  buildLayout() {
+    this.cols = 16;
+    this.rows = 11;
+    this.width = this.cols * this.tileSize;
+    this.height = this.rows * this.tileSize;
+    this.obstacles = [];
+    this.rooms = [
+      { name: "Training Wing", x: 1, y: 1, w: 14, h: 9 }
+    ];
+
+    for (let x = 0; x < this.cols; x++) {
+      this.obstacles.push({ x: x * this.tileSize, y: 0, w: this.tileSize, h: this.tileSize, type: "wall" });
+      this.obstacles.push({ x: x * this.tileSize, y: (this.rows - 1) * this.tileSize, w: this.tileSize, h: this.tileSize, type: "wall" });
+    }
+    for (let y = 0; y < this.rows; y++) {
+      this.obstacles.push({ x: 0, y: y * this.tileSize, w: this.tileSize, h: this.tileSize, type: "wall" });
+      this.obstacles.push({ x: (this.cols - 1) * this.tileSize, y: y * this.tileSize, w: this.tileSize, h: this.tileSize, type: "wall" });
+    }
+
+    this.addDeskBlock(3, 3, 3, 1);
+    this.addDeskBlock(10, 3, 3, 1);
+    this.addObstacle(7, 2, 2, 1, "cabinet");
+    this.addObstacle(2, 8, 1, 1, "plant");
+    this.addObstacle(13, 8, 1, 1, "plant");
+  }
+
+  buildInteractables() {
+    this.interactables = [
+      {
+        id: "training-terminal",
+        name: "Training Terminal",
+        x: 11 * this.tileSize + 10,
+        y: 4 * this.tileSize + 4,
+        type: "terminal",
+        room: "Training Wing",
+        itemId: "training-handbook",
+        description: "SecureTech Academy Training Terminal. Inspect this terminal to practice mission objectives and security decision challenges."
+      }
+    ];
+  }
+}

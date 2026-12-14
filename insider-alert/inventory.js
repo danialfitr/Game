@@ -42,6 +42,10 @@ const INVENTORY_ITEMS = {
   "final-investigation-report": {
     name: "Final Investigation Findings",
     description: "Verified: Daniel transferred project drafts to a personal device without authorization. Not established: malicious intent or use of the archive-service identity. Follow-up: remediate the delayed request workflow, service-account ownership, and removable-media controls."
+  },
+  "training-handbook": {
+    name: "Insider Threat Training Handbook",
+    description: "SecureTech Academy field guide covering Insider Threat categories, Least Privilege, CIA Triad responsibilities, and approved incident reporting."
   }
 };
 
