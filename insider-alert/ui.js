@@ -126,7 +126,16 @@ class UI {
     this.tutorialStepTitle = document.getElementById("tutorial-step-title");
     this.tutorialStepInstruction = document.getElementById("tutorial-step-instruction");
     this.tutorialStepChecks = document.getElementById("tutorial-step-checks");
-    this.toastElement = document.getElementById("toast");
+    this.notifications = typeof NotificationManager === "function"
+      ? new NotificationManager(document.getElementById("notification-stack"))
+      : null;
+    this.roomBanner = document.getElementById("room-banner");
+    this.roomBannerName = document.getElementById("room-banner-name");
+    this.roomBannerTimer = 0;
+    this.coldOpenPanel = document.getElementById("cold-open-panel");
+    this.questActiveObjective = document.getElementById("quest-active-objective");
+    this.targetScore = 0;
+    this.displayedScore = 0;
     this.questTracker = document.getElementById("quest-tracker");
     this.questTitle = document.getElementById("quest-title");
     this.questObjectives = document.getElementById("quest-objectives");
@@ -134,7 +143,6 @@ class UI {
     this.navArrow = document.getElementById("nav-arrow");
     this.navLabel = document.getElementById("nav-label");
     this.interactionPrompt = document.getElementById("interaction-prompt");
-    this.missionNotification = document.getElementById("mission-notification");
     this.journalPanel = document.getElementById("journal-panel");
     this.journalContent = document.getElementById("journal-content");
     this.resultsPanel = document.getElementById("results-panel");
@@ -157,20 +165,26 @@ class UI {
     this.touchDevice = false;
     this.gameVisible = false;
     this.updateInputMode();
-    document.getElementById("quest-tracker-toggle").addEventListener("click", event => {
-      const button = event.currentTarget;
-      const content = this.questObjectives;
-      const expanded = button.getAttribute("aria-expanded") === "true";
-      button.setAttribute("aria-expanded", String(!expanded));
-      content.classList.toggle("hidden", expanded);
-      document.getElementById("quest-toggle-icon").textContent = expanded ? "+" : "−";
-    });
-    document.getElementById("minimap-toggle").addEventListener("click", event => {
-      const button = event.currentTarget;
-      const expanded = button.classList.toggle("expanded");
-      button.setAttribute("aria-expanded", String(expanded));
-      button.setAttribute("aria-label", expanded ? "Minimize minimap" : "Expand minimap");
-    });
+    const minimapButton = document.getElementById("minimap-toggle");
+    const minimapIcon = document.getElementById("minimap-collapse-icon");
+    const savedCollapsed = (() => {
+      try { return localStorage.getItem("insider-alert-minimap-collapsed") === "1"; }
+      catch { return false; }
+    })();
+    if (minimapButton) {
+      minimapButton.classList.toggle("is-collapsed", savedCollapsed);
+      minimapButton.setAttribute("aria-expanded", String(!savedCollapsed));
+      minimapButton.setAttribute("aria-label", savedCollapsed ? "Expand minimap" : "Collapse minimap");
+      if (minimapIcon) minimapIcon.textContent = savedCollapsed ? "+" : "−";
+      minimapButton.addEventListener("click", () => {
+        const collapsed = minimapButton.classList.toggle("is-collapsed");
+        minimapButton.setAttribute("aria-expanded", String(!collapsed));
+        minimapButton.setAttribute("aria-label", collapsed ? "Expand minimap" : "Collapse minimap");
+        if (minimapIcon) minimapIcon.textContent = collapsed ? "+" : "−";
+        try { localStorage.setItem("insider-alert-minimap-collapsed", collapsed ? "1" : "0"); }
+        catch {}
+      });
+    }
     window.addEventListener("orientationchange", () => this.updateInputMode());
     window.addEventListener("resize", () => {
       this.updateInputMode();
@@ -237,6 +251,9 @@ class UI {
     this.overallProgressLabel.textContent = "Overall " + quests.overallProgressPercent + "%";
     if (!mission) {
       this.questTitle.textContent = "STORY COMPLETE";
+      if (this.questActiveObjective) {
+        this.questActiveObjective.textContent = "All chapters complete · Tap for Journal";
+      }
       this.questObjectives.textContent = "All five chapters complete · Trusted Investigator badge unlocked.";
       this.missionProgressLabel.textContent = "100%";
       this.missionProgressBar.value = 100;
@@ -245,7 +262,13 @@ class UI {
     }
     this.questTitle.textContent = quests.isTutorial
       ? "TUTORIAL · " + mission.title.toUpperCase()
-      : "CHAPTER " + quests.currentChapter + " · " + mission.title.toUpperCase();
+      : "CH " + quests.currentChapter + " · " + mission.title.toUpperCase();
+    const nextObj = quests.getNextObjective();
+    if (this.questActiveObjective) {
+      this.questActiveObjective.textContent = nextObj
+        ? nextObj.text
+        : "Report to Security Team Leader";
+    }
     const percent = quests.missionProgressPercent(mission.id);
     this.missionProgressLabel.textContent = percent + "%";
     this.missionProgressBar.value = percent;
@@ -313,27 +336,26 @@ class UI {
   }
 
   showMissionNotification(message, isFinal = false) {
-    this.missionNotification.classList.remove("evidence-discovery");
-    this.missionNotification.textContent = message;
-    this.missionNotification.classList.remove("hidden");
-    window.clearTimeout(this.notificationTimer);
-    if (!isFinal) {
-      this.notificationTimer = window.setTimeout(() => {
-        this.missionNotification.classList.add("hidden");
-      }, 3200);
-    }
+    if (!this.notifications) return;
+    this.notifications.push({
+      message,
+      type: isFinal ? "success" : "info",
+      duration: isFinal ? 4500 : 3200
+    });
   }
 
   showEvidenceDiscovery(name) {
-    this.showMissionNotification("EVIDENCE PRESERVED · " + name);
-    this.missionNotification.classList.remove("evidence-discovery");
-    void this.missionNotification.offsetWidth;
-    this.missionNotification.classList.add("evidence-discovery");
+    if (!this.notifications) return;
+    this.notifications.push({
+      message: "EVIDENCE PRESERVED · " + name,
+      type: "success",
+      icon: "◆",
+      duration: 3200
+    });
   }
 
   hideMissionNotification() {
-    this.missionNotification.classList.add("hidden");
-    window.clearTimeout(this.notificationTimer);
+    if (this.notifications) this.notifications.clear();
   }
 
   renderJournal(quests) {
@@ -538,18 +560,63 @@ class UI {
     if (this.currentRoom === name) return;
     this.currentRoom = name;
     document.getElementById("room-name").textContent = name;
+    if (this.gameVisible && this.roomBanner && this.roomBannerName) {
+      this.roomBannerName.textContent = name;
+      this.roomBanner.classList.remove("hidden", "is-leaving");
+      window.clearTimeout(this.roomBannerTimer);
+      this.roomBannerTimer = window.setTimeout(() => {
+        if (!this.roomBanner) return;
+        this.roomBanner.classList.add("is-leaving");
+        window.setTimeout(() => {
+          if (this.roomBanner) this.roomBanner.classList.add("hidden");
+        }, 260);
+      }, 1900);
+    }
   }
 
-  showToast(message) {
-    this.toastElement.textContent = message;
-    this.toastElement.classList.remove("hidden");
-    window.clearTimeout(this.toastTimer);
-    this.toastTimer = window.setTimeout(() => {
-      this.toastElement.classList.add("hidden");
-    }, 2400);
+  showToast(message, options = {}) {
+    if (!this.notifications) return;
+    this.notifications.push(message, options);
   }
 
   setScore(score) {
-    this.scoreValue.textContent = String(score);
+    this.targetScore = Math.max(0, Math.round(score || 0));
+    if (!this.gameVisible) {
+      this.displayedScore = this.targetScore;
+      this.scoreValue.textContent = String(this.displayedScore);
+    }
+  }
+
+  updateScoreAnimation(dt) {
+    if (this.displayedScore === this.targetScore) return;
+    const diff = this.targetScore - this.displayedScore;
+    const step = Math.max(1, Math.ceil(Math.abs(diff) * Math.min(1, dt * 10)));
+    this.displayedScore += Math.sign(diff) * Math.min(Math.abs(diff), step);
+    this.scoreValue.textContent = String(this.displayedScore);
+  }
+
+  showColdOpen() {
+    if (!this.coldOpenPanel) return;
+    this.coldOpenPanel.classList.remove("hidden");
+    this.modalNav.open(this.coldOpenPanel, { trapFocus: true });
+  }
+
+  hideColdOpen() {
+    if (!this.coldOpenPanel) return;
+    this.coldOpenPanel.classList.add("hidden");
+    this.modalNav.close(this.coldOpenPanel);
+  }
+
+  showContextualHint(hint) {
+    if (!this.tutorialBanner || !hint) return;
+    this.tutorialStepBadge.textContent = hint.badge;
+    this.tutorialStepTitle.textContent = hint.title;
+    this.tutorialStepInstruction.textContent = this.touchDevice ? hint.touch : hint.desktop;
+    this.tutorialStepChecks.replaceChildren();
+    const skipBtn = document.getElementById("tutorial-skip-button");
+    const exitBtn = document.getElementById("tutorial-exit-button");
+    if (skipBtn) skipBtn.classList.remove("hidden");
+    if (exitBtn) exitBtn.classList.add("hidden");
+    this.tutorialBanner.classList.remove("hidden");
   }
 }

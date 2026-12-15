@@ -378,16 +378,57 @@ class World {
       document: ["#574b35", _WORLD_THEME_COLORS.warning]
     };
     const [frameColor, screenColor] = palette[object.type] || palette.document;
+    const target = quests && quests.getNextObjective();
+    const isTarget = target && target.objectId === object.id;
+    const isComplete = quests && quests.wasObjectCompleted(object.id);
+    const sideQuestStatus = object.sideQuestId && sideQuests
+      ? sideQuests.getStatus(object.sideQuestId) : "completed";
+    const isSideQuestTarget = object.sideQuestId && sideQuestStatus !== "completed";
+    const mission = quests && quests.activeMission;
+    const missionObj = mission && Array.isArray(mission.objectives)
+      ? mission.objectives.find(o => o.objectId === object.id)
+      : null;
+    const isLocked = Boolean(
+      missionObj && !isTarget && !isComplete &&
+      quests.isObjectiveComplete && !quests.isObjectiveComplete(missionObj.id)
+    );
+
+    const now = typeof performance !== "undefined" ? performance.now() : 0;
+    const reducedMotion = typeof document !== "undefined" && document.body &&
+      document.body.classList.contains("reduced-motion");
+
+    ctx.save();
+    if (isComplete && !isTarget && !isSideQuestTarget) {
+      ctx.globalAlpha = 0.55;
+    } else if (isLocked) {
+      ctx.globalAlpha = 0.6;
+    }
+
     ctx.fillStyle = frameColor;
     ctx.fillRect(object.x, object.y, 34, 30);
-    ctx.fillStyle = screenColor;
+    ctx.fillStyle = isLocked ? _WORLD_THEME_COLORS.infoDim : screenColor;
     ctx.fillRect(object.x + 4, object.y + 4, 26, 17);
     ctx.fillStyle = "#26343a";
     ctx.fillRect(object.x + 7, object.y + 7, 20, 11);
-    ctx.fillStyle = _WORLD_THEME_COLORS.accentLime;
+    ctx.fillStyle = isLocked ? _WORLD_THEME_COLORS.text3 : _WORLD_THEME_COLORS.accentLime;
     ctx.fillRect(object.x + 13, object.y + 24, 7, 3);
-    if (object.discoveryUntil > performance.now()) {
-      const progress = (object.discoveryUntil - performance.now()) / 1100;
+
+    if (isTarget || isSideQuestTarget) {
+      const pulse = reducedMotion ? 0.85 : 0.55 + 0.45 * Math.sin(now * 0.006);
+      ctx.strokeStyle = _WORLD_THEME_COLORS.warning;
+      ctx.lineWidth = 2;
+      ctx.globalAlpha = pulse;
+      ctx.strokeRect(object.x - 3, object.y - 3, 40, 36);
+    } else if (!isComplete && !isLocked) {
+      ctx.strokeStyle = _WORLD_THEME_COLORS.info;
+      ctx.lineWidth = 1;
+      ctx.globalAlpha = 0.6;
+      ctx.strokeRect(object.x - 1, object.y - 1, 36, 32);
+    }
+    ctx.restore();
+
+    if (object.discoveryUntil > now) {
+      const progress = (object.discoveryUntil - now) / 1100;
       ctx.save();
       ctx.globalAlpha = progress;
       ctx.strokeStyle = _WORLD_THEME_COLORS.accentLime;
@@ -397,19 +438,24 @@ class World {
       ctx.stroke();
       ctx.restore();
     }
-    const target = quests && quests.getNextObjective();
-    const isTarget = target && target.objectId === object.id;
-    const isComplete = quests && quests.wasObjectCompleted(object.id);
-    const sideQuestStatus = object.sideQuestId && sideQuests
-      ? sideQuests.getStatus(object.sideQuestId) : "completed";
-    const isSideQuestTarget = object.sideQuestId && sideQuestStatus !== "completed";
-    if (isTarget || isComplete || isSideQuestTarget) {
+
+    if (isLocked) {
+      const lx = object.x + 12;
+      const ly = object.y - 14;
+      ctx.strokeStyle = _WORLD_THEME_COLORS.text3;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(lx + 2, ly - 4, 6, 5);
+      ctx.fillStyle = _WORLD_THEME_COLORS.text3;
+      ctx.fillRect(lx, ly, 10, 8);
+    } else if (isTarget || isComplete || isSideQuestTarget) {
+      const bounce = (isTarget || isSideQuestTarget) && !reducedMotion
+        ? Math.sin(now * 0.005) * 2.5 : 0;
       ctx.fillStyle = isComplete && !isTarget && !isSideQuestTarget
         ? _WORLD_THEME_COLORS.accentPrimary : _WORLD_THEME_COLORS.warning;
-      ctx.font = "bold 12px Courier New";
+      ctx.font = "bold 14px Courier New";
       ctx.textAlign = "center";
       ctx.fillText(isComplete && !isTarget && !isSideQuestTarget ? "✓" : "!",
-        object.x + 17, object.y - 5);
+        object.x + 17, object.y - 5 + bounce);
     }
     ctx.textAlign = "start";
   }

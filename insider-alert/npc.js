@@ -49,12 +49,24 @@ class NPC {
     ctx.fillRect(18, 35, 7, 3);
 
     if (highlighted) {
+      const pulse = (typeof document !== "undefined" && document.body &&
+        document.body.classList.contains("reduced-motion"))
+        ? 0.9
+        : 0.65 + 0.35 * Math.sin(performance.now() * 0.007);
+      ctx.save();
+      ctx.globalAlpha = pulse;
       ctx.strokeStyle = _NPC_THEME_COLORS.accentLime;
       ctx.lineWidth = 2;
       ctx.strokeRect(1, 1, 28, 38);
+      ctx.restore();
     }
 
     const isComplete = quests.wasNpcObjectiveCompleted(this.id);
+    const reducedMotion = typeof document !== "undefined" && document.body &&
+      document.body.classList.contains("reduced-motion");
+    const bounce = !reducedMotion && (isTarget || isSideQuestTarget || this.id === "security-store-attendant")
+      ? Math.sin(performance.now() * 0.005 + this.x * 0.04) * 3
+      : 0;
     ctx.fillStyle = this.id === "security-store-attendant"
       ? _NPC_THEME_COLORS.accentLime
       : isTarget || isSideQuestTarget ? _NPC_THEME_COLORS.warning : isComplete ? _NPC_THEME_COLORS.accentPrimary : _NPC_THEME_COLORS.info;
@@ -64,7 +76,7 @@ class NPC {
       isTarget || isSideQuestTarget ? "!" :
         isComplete ? "✓" : this.id === "security-store-attendant" ? "$" : "?",
       15,
-      -5
+      -5 + bounce
     );
     ctx.fillStyle = _NPC_THEME_COLORS.text1;
     ctx.font = "10px Courier New";

@@ -24,6 +24,7 @@
           <button id="continue-button" class="btn btn--primary" type="button">Continue Game</button>
           <button id="main-menu-shop-button" class="btn" type="button">Security Store</button>
           <button id="main-menu-side-quests-button" class="btn" type="button">Side Quests</button>
+          <button id="main-menu-story-button" class="btn btn--secondary" type="button">Story</button>
           <button id="settings-button" class="btn btn--secondary" type="button">Settings</button>
           <button class="sound-toggle btn btn--secondary" type="button" aria-pressed="false">Sound: On</button>
           <button id="exit-button" class="btn btn--danger" type="button">Exit Game</button>
@@ -70,6 +71,7 @@
           <button id="save-button" class="btn" type="button">Save Progress</button>
           <button id="pause-side-quests-button" class="btn" type="button">Side Quests</button>
           <button id="pause-shop-button" class="btn" type="button">Security Store</button>
+          <button id="pause-story-button" class="btn btn--secondary" type="button">Story</button>
           <button class="sound-toggle btn btn--secondary" type="button" aria-pressed="false">Sound: On</button>
           <button id="title-button" class="btn btn--secondary" type="button">Return to Title</button>
           <button id="restart-button" class="btn btn--danger" type="button">Restart Game</button>
@@ -150,8 +152,13 @@
             <p class="eyebrow" id="dialogue-kind">SECURETECH</p>
             <h2 id="dialogue-speaker"></h2>
           </div>
+          <button id="dialogue-log-button" class="btn btn--secondary dialogue-log-button" type="button" aria-expanded="false">LOG</button>
         </div>
-        <p id="dialogue-text"></p>
+        <div id="dialogue-log-drawer" class="dialogue-log-drawer hidden" aria-label="Dialogue history"></div>
+        <div class="dialogue-text-wrap" id="dialogue-text-wrap">
+          <p id="dialogue-text"></p>
+          <span id="dialogue-next-indicator" class="dialogue-next-indicator hidden" aria-hidden="true">▼</span>
+        </div>
         <div id="challenge-evidence" class="challenge-evidence hidden"></div>
         <div id="dialogue-choices" class="dialogue-choices"></div>
       </div>
@@ -201,14 +208,28 @@
         <button id="shop-button" class="hud-button" type="button" aria-label="Open Security Store">STORE</button>
       </div>
     </aside>
+    <section id="cold-open-panel" class="panel cold-open-panel hidden" role="dialog" aria-modal="true" aria-labelledby="cold-open-title">
+      <div class="cold-open-card">
+        <p class="eyebrow cold-open-eyebrow">SECURETECH SOC · LIVE INCIDENT</p>
+        <h2 id="cold-open-title" class="cold-open-glitch" data-text="SECURITY BREACH DETECTED">SECURITY BREACH DETECTED</h2>
+        <p class="cold-open-briefing">Unverified file transfer &amp; stale service identity flagged — report to Priya in the Security Office.</p>
+        <button id="cold-open-skip-button" class="btn btn--danger" type="button">Begin Investigation</button>
+      </div>
+    </section>
+    <div id="room-banner" class="room-banner hidden" aria-live="polite">
+      <span class="room-banner-eyebrow">SECTOR</span>
+      <strong id="room-banner-name">Security Office</strong>
+    </div>
     <section id="quest-tracker" class="quest-tracker hidden" aria-live="polite">
       <div class="quest-header">
-        <button id="quest-tracker-toggle" class="quest-tracker-toggle" type="button" aria-expanded="true">
-          <span id="quest-title" class="quest-title"></span><span id="quest-toggle-icon">−</span>
+        <button id="quest-tracker-toggle" class="quest-tracker-toggle" type="button" aria-expanded="false" title="Open Mission Journal">
+          <span id="quest-title" class="quest-title"></span>
+          <span id="quest-active-objective" class="quest-active-objective"></span>
+          <span id="quest-toggle-icon" class="hidden">−</span>
         </button>
         <button id="journal-button" class="quest-journal-button" type="button">LOG</button>
       </div>
-      <div id="quest-objectives" class="quest-objectives"></div>
+      <div id="quest-objectives" class="quest-objectives hidden"></div>
       <div class="quest-progress">
         <div><span id="mission-progress-label"></span><span id="overall-progress-label"></span></div>
         <progress id="mission-progress-bar" max="100" value="0" aria-label="Mission completion"></progress>
@@ -219,15 +240,19 @@
       <span id="nav-arrow" class="nav-arrow" aria-hidden="true">➤</span>
       <span id="nav-label"></span>
     </section>
-    <button id="minimap-toggle" class="minimap-toggle hidden" type="button" aria-label="Expand minimap" aria-expanded="false">
+    <button id="minimap-toggle" class="minimap-toggle hidden" type="button" aria-label="Collapse minimap" aria-expanded="true">
+      <span class="minimap-bar"><span class="minimap-label">MAP</span><span id="minimap-collapse-icon">−</span></span>
       <canvas id="minimap-canvas" width="220" height="140" aria-label="Office minimap"></canvas>
     </button>
-    <div id="mission-notification" class="mission-notification hidden" role="status" aria-live="polite"></div>
+    <div id="notification-stack" class="notification-stack" role="status" aria-live="polite"></div>
     <aside id="tutorial-banner" class="tutorial-banner hidden" aria-live="polite">
       <div class="tutorial-banner-head">
         <span id="tutorial-step-badge" class="tutorial-step-badge">STEP A</span>
         <strong id="tutorial-step-title">Movement Controls</strong>
-        <button id="tutorial-exit-button" class="tutorial-exit-button" type="button">Exit</button>
+        <div class="tutorial-banner-actions">
+          <button id="tutorial-skip-button" class="tutorial-exit-button" type="button">Skip Tutorial</button>
+          <button id="tutorial-exit-button" class="tutorial-exit-button" type="button">Exit</button>
+        </div>
       </div>
       <p id="tutorial-step-instruction"></p>
       <div id="tutorial-step-checks" class="tutorial-step-checks"></div>
@@ -240,7 +265,6 @@
         <span>INSIDER ALERT uses horizontal controls for the office map and HUD.</span>
       </div>
     </section>
-    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
     <div id="touch-controls" class="touch-controls hidden" aria-label="Touch controls">
       <div id="joystick" class="joystick" aria-label="Movement joystick" role="application">
         <div class="joystick-ring"><div id="joystick-knob" class="joystick-knob"></div></div>
@@ -255,6 +279,8 @@
 
   <script src="theme.js"></script>
   <script src="menu-fx.js"></script>
+  <script src="notifications.js"></script>
+  <script src="tutorial.js"></script>
   <script src="world.js"></script>
   <script src="player.js"></script>
   <script src="npc.js"></script>

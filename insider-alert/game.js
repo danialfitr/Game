@@ -90,7 +90,9 @@ let settingsOpen = false;
 let lastTime = 0;
 let lastSaveTime = 0;
 let lastRoom = "";
-let toastObject = null;
+let contextualTutorial = null;
+let coldOpenOpen = false;
+let coldOpenTimer = null;
 let joystickPointerId = null;
 let unlockedLocations = [...allOfficeLocations];
 let nativeSaveQueue = Promise.resolve();
@@ -218,35 +220,77 @@ function draw() {
     navigation.drawObjectiveMarker(ctx, camera);
   }
   updateLocation();
-  if (toastObject) drawToastObject(viewport);
+  drawNearestPromptBadge(ctx, camera);
 }
 
-function drawToastObject(viewport) {
-  const width = Math.min(viewport.width - 24, 420);
-  ctx.fillStyle = "rgba(4, 13, 21, 0.94)";
-  ctx.fillRect(12, 58, width, 60);
-  ctx.strokeStyle = _GAME_THEME_COLORS.accentPrimary;
-  ctx.strokeRect(12, 58, width, 60);
-  ctx.fillStyle = _GAME_THEME_COLORS.text1;
-  ctx.font = "12px Courier New";
-  wrapCanvasText(ctx, toastObject, 22, 78, Math.min(viewport.width - 44, 400), 16);
+function drawNearestPromptBadge(context, cam) {
+  if (!running || paused || dialogue.isOpen) return;
+  const npc = findNearbyNpc();
+  const obj = npc ? null : world.getNearbyObject(player);
+  if (!npc && !obj) return;
+
+  const targetX = npc ? npc.x + npc.w / 2 : obj.x + 17;
+  const targetY = npc ? npc.y - 22 : obj.y - 22;
+  const sx = Math.round(targetX - cam.x);
+  const sy = Math.round(targetY - cam.y);
+  const keyLabel = ui.touchDevice ? "TAP" : "E";
+  const actionLabel = npc
+    ? (npc.id === "security-store-attendant" ? "Shop" : "Talk")
+    : "Inspect";
+  const label = "[" + keyLabel + "] " + actionLabel;
+
+  const reducedMotion = document.body && document.body.classList.contains("reduced-motion");
+  const bob = reducedMotion ? 0 : Math.sin(performance.now() * 0.007) * 2;
+  const pulse = reducedMotion ? 1 : 0.85 + 0.15 * Math.sin(performance.now() * 0.008);
+
+  context.save();
+  context.font = "bold 12px Courier New";
+  const textW = context.measureText(label).width;
+  const padX = 8;
+  const boxW = textW + padX * 2;
+  const boxH = 22;
+  const bx = Math.round(sx - boxW / 2);
+  const by = Math.round(sy - boxH + bob);
+
+  context.globalAlpha = 0.94 * pulse;
+  context.fillStyle = _GAME_THEME_COLORS.bg1;
+  context.fillRect(bx, by, boxW, boxH);
+  context.strokeStyle = _GAME_THEME_COLORS.accentLime;
+  context.lineWidth = 2;
+  context.strokeRect(bx, by, boxW, boxH);
+
+  context.globalAlpha = 1;
+  context.fillStyle = _GAME_THEME_COLORS.accentLime;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText(label, sx, by + boxH / 2 + 1);
+  context.restore();
 }
 
-function wrapCanvasText(context, text, x, y, maxWidth, lineHeight) {
-  const words = text.split(" ");
-  let line = "";
-  let lineY = y;
-  for (const word of words) {
-    const candidate = line ? line + " " + word : word;
-    if (context.measureText(candidate).width > maxWidth && line) {
-      context.fillText(line, x, lineY);
-      line = word;
-      lineY += lineHeight;
-    } else {
-      line = candidate;
-    }
+function updateContextualTutorialHint() {
+  if (tutorialActive || !contextualTutorial || !running || paused) return;
+  if (contextualTutorial.isDone()) {
+    ui.hideTutorialBanner();
+    return;
   }
-  if (line) context.fillText(line, x, lineY);
+  const nearInteractable = Boolean(findNearbyNpc() || world.getNearbyObject(player));
+  const dest = destinationForObjective();
+  const objectiveRoom = dest && quests ? world.getRoomName({ x: dest.x, y: dest.y, w: 1, h: 1 }) : "";
+  const currentRoom = world.getRoomName(player);
+  const hasRemoteObjective = Boolean(dest && objectiveRoom && objectiveRoom !== currentRoom);
+  const hasCollectedItem = Boolean(inventory && inventory.ids.length > 1);
+  const hasCompletedObjective = Boolean(quests && quests.completedMissions && quests.completedMissions.length > 0);
+  const hint = contextualTutorial.getRelevantHint({
+    nearInteractable,
+    hasRemoteObjective,
+    hasCollectedItem,
+    hasCompletedObjective
+  });
+  if (hint) {
+    ui.showContextualHint(hint);
+  } else {
+    ui.hideTutorialBanner();
+  }
 }
 
 function loop(time) {
@@ -254,12 +298,16 @@ function loop(time) {
   if (!appActive) return;
   const deltaSeconds = Math.min((time - lastTime) / 1000 || 0, 0.05);
   lastTime = time;
-  if (running && !paused && !storyIntroOpen && !inventoryOpen && !journalOpen &&
+  if (running && !paused && !storyIntroOpen && !coldOpenOpen && !inventoryOpen && !journalOpen &&
       !securityStore.isOpen && !sideQuestUI.isOpen && !settingsOpen &&
       !(learningUI && learningUI.isOpen) && !dialogue.isOpen && !finalResultsOpen) {
     player.update(deltaSeconds, keys, world, touchInput);
     soundFx.updateFootsteps(player.moving, deltaSeconds);
+    if (player.moving && contextualTutorial && !tutorialActive) {
+      if (contextualTutorial.markLearned("move")) updateContextualTutorialHint();
+    }
     if (tutorialActive) updateTutorialMovement();
+    else updateContextualTutorialHint();
     updateCamera();
     updateNavigation(time);
     if (time - lastSaveTime > 2500) {
@@ -267,6 +315,7 @@ function loop(time) {
       lastSaveTime = time;
     }
   }
+  ui.updateScoreAnimation(deltaSeconds);
   draw();
   if (appActive) animationFrameId = requestAnimationFrame(loop);
 }
@@ -282,7 +331,7 @@ function handleQuestChange(event) {
     ui.showToast(event.choice.impact + ".");
   } else if (event.type === "objective") {
     const objective = event.mission.objectives.find(item => item.id === event.objectiveId);
-    ui.showToast("Objective complete: " + objective.text);
+    ui.showToast("Objective complete: " + objective.text, { type: "success" });
     soundFx.play("interact");
     evaluateCurrentRoom();
   } else if (event.type === "correct-answer") {
@@ -333,7 +382,7 @@ function handleQuestChange(event) {
         : "EMERGENCY REVIEW COMPLETE · LESSON RECORDED"
     );
   } else if (event.type === "objective-locked") {
-    ui.showToast("Complete the earlier mission objectives first.");
+    ui.showToast("Complete the earlier mission objectives first.", { type: "warning" });
   } else if (event.type === "side-quest-reward") {
     soundFx.play("correct");
     ui.showToast(event.quest.title + " reward: +" + event.reward + " Security Points.");
@@ -464,6 +513,7 @@ function initializeSystems(saved = {}) {
   dialogue = new DialogueSystem({
     quests: mainQuests,
     inventory: mainInventory,
+    soundFx,
     onChange: event => {
       if (event.type === "correct-answer" || event.type === "incorrect-answer" ||
           event.type === "story-decision") {
@@ -476,6 +526,9 @@ function initializeSystems(saved = {}) {
   });
   mainNavigation = new Navigation(mainWorld, document.getElementById("minimap-canvas"));
   navigation = mainNavigation;
+  contextualTutorial = typeof ContextualTutorial === "function"
+    ? new ContextualTutorial(saved.contextualTutorial)
+    : null;
   learning = new LearningSystem(saved.learning || {}, mainQuests, () => {
     ui.setScore(mainQuests.score);
     ui.updateLearningMenuState(learning.storyModeUnlocked, learning.overallProgressPercent);
@@ -951,7 +1004,8 @@ function saveProgress(showMessage = true) {
     shop: securityStore.saveState(),
     sideQuests: sideQuests.saveState(),
     unlockedLocations,
-    learning: learning ? learning.saveState() : {}
+    learning: learning ? learning.saveState() : {},
+    contextualTutorial: contextualTutorial ? contextualTutorial.saveState() : {}
   };
   const serialized = JSON.stringify(save);
   let browserSaved = false;
@@ -961,7 +1015,7 @@ function saveProgress(showMessage = true) {
   } catch (error) {
     console.error("Unable to save game progress.", error);
     if (!window.insiderAlertNative || !window.insiderAlertNative.isNative) {
-      if (showMessage) ui.showToast("Save failed. Check this browser's storage settings.");
+      if (showMessage) ui.showToast("Save failed. Check this browser's storage settings.", { type: "danger" });
     }
   }
   const nativeStorage = window.insiderAlertNative;
@@ -972,7 +1026,7 @@ function saveProgress(showMessage = true) {
   if (showMessage) {
     if (nativeStorage && nativeStorage.isNative) {
       nativeWrite.then(saved => {
-        if (saved) ui.showToast("Progress saved on this device.");
+        if (saved) ui.showToast("Progress saved on this device.", { type: "success" });
       });
     } else if (browserSaved) {
       ui.showToast("Progress saved on this device.");
@@ -1007,7 +1061,7 @@ async function startStoryModeFromLearning() {
   });
   soundFx.unlock();
   beginGame();
-  openStoryIntro();
+  openColdOpen();
   saveProgress(false);
 }
 
@@ -1044,7 +1098,7 @@ async function startNewGame() {
   });
   soundFx.unlock();
   beginGame();
-  openStoryIntro();
+  openColdOpen();
   saveProgress(false);
 }
 
@@ -1162,10 +1216,36 @@ function beginGame() {
   }
 }
 
-function openStoryIntro() {
-  if (!running || quests.storyIntroSeen) return;
-  storyIntroOpen = true;
+function openColdOpen() {
+  if (!running) return;
+  coldOpenOpen = true;
   paused = true;
+  keys.clear();
+  resetJoystick();
+  ui.showColdOpen();
+  soundFx.playAlertAlarm();
+  window.clearTimeout(coldOpenTimer);
+  coldOpenTimer = window.setTimeout(() => {
+    closeColdOpen();
+  }, 5500);
+}
+
+function closeColdOpen() {
+  if (!coldOpenOpen) return;
+  window.clearTimeout(coldOpenTimer);
+  coldOpenTimer = null;
+  coldOpenOpen = false;
+  paused = false;
+  ui.hideColdOpen();
+  if (quests) quests.markStoryIntroSeen();
+  ui.showMissionNotification("SECURITY ALERT · REPORT TO PRIYA IN THE SECURITY OFFICE");
+  saveProgress(false);
+}
+
+function openStoryIntro(force = false) {
+  if (!force && (!running || quests.storyIntroSeen)) return;
+  storyIntroOpen = true;
+  if (running) paused = true;
   keys.clear();
   resetJoystick();
   ui.showStoryIntro();
@@ -1175,10 +1255,19 @@ function openStoryIntro() {
 function closeStoryIntro() {
   if (!storyIntroOpen) return;
   storyIntroOpen = false;
-  paused = false;
+  if (running) paused = false;
   ui.hideStoryIntro();
-  quests.markStoryIntroSeen();
-  ui.showMissionNotification("SECURITY ALERT · CONFIDENTIAL FILE ACTIVITY IS UNVERIFIED · REPORT TO PRIYA");
+  if (quests) {
+    quests.markStoryIntroSeen();
+    saveProgress(false);
+  }
+}
+
+function skipContextualTutorial() {
+  if (!contextualTutorial) return;
+  contextualTutorial.skipAll();
+  ui.hideTutorialBanner();
+  ui.showToast("Tutorial hints skipped.", { type: "info" });
   saveProgress(false);
 }
 
@@ -1240,6 +1329,7 @@ function openInventory() {
   if (!running || paused || securityStore.isOpen || sideQuestUI.isOpen ||
       dialogue.isOpen || finalResultsOpen || settingsOpen ||
       (learningUI && learningUI.isOpen)) return;
+  if (contextualTutorial && !tutorialActive) contextualTutorial.markLearned("inventory");
   inventoryOpen = true;
   keys.clear();
   resetJoystick();
@@ -1265,6 +1355,7 @@ function openJournal() {
   if (!running || paused || securityStore.isOpen || sideQuestUI.isOpen ||
       dialogue.isOpen || finalResultsOpen || settingsOpen ||
       (learningUI && learningUI.isOpen)) return;
+  if (contextualTutorial && !tutorialActive) contextualTutorial.markLearned("journal");
   journalOpen = true;
   keys.clear();
   resetJoystick();
@@ -1622,6 +1713,11 @@ document.getElementById("start-button").addEventListener("click", () => {
   void startNewGame();
 });
 document.getElementById("story-intro-continue").addEventListener("click", closeStoryIntro);
+document.getElementById("cold-open-skip-button").addEventListener("click", closeColdOpen);
+document.getElementById("main-menu-story-button").addEventListener("click", () => openStoryIntro(true));
+document.getElementById("pause-story-button").addEventListener("click", () => openStoryIntro(true));
+document.getElementById("quest-tracker-toggle").addEventListener("click", openJournal);
+document.getElementById("tutorial-skip-button").addEventListener("click", skipContextualTutorial);
 document.getElementById("continue-button").addEventListener("click", () => {
   void continueGame();
 });

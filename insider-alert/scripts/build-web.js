@@ -7,6 +7,8 @@ const webFiles = [
   "style.css",
   "theme.js",
   "menu-fx.js",
+  "notifications.js",
+  "tutorial.js",
   "world.js",
   "player.js",
   "npc.js",
