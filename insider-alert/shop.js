@@ -1,3 +1,11 @@
+const _SHOP_THEME_COLORS = typeof THEME !== "undefined" ? THEME.colors : {
+  bg0: "#050b12", bg1: "#07111f", bg2: "#0a1c2b", bg3: "#10263a", bg4: "#153251", bg5: "#1e3d5a",
+  text1: "#edf7ff", text2: "#c7dce5", text3: "#a9bdc7",
+  accentPrimary: "#54d6c5", accentBright: "#8de9ff", accentLime: "#c8ec64", accentTealDim: "#1d4a48",
+  info: "#79d7ff", infoDim: "#315d78", warning: "#ffd34e", danger: "#ff8c76", dangerBg: "#472b32",
+  purple: "#d0a4ff", purpleBg: "#34254b"
+};
+
 const SHOP_CATEGORIES = [
   { id: "uniforms", label: "UNIFORMS & COSTUMES" },
   { id: "head", label: "HEAD ACCESSORIES" },
@@ -14,8 +22,8 @@ const SHOP_CATALOG = [
     category: "uniforms",
     slot: "outfit",
     price: 0,
-    shirtColor: "#315d78",
-    accentColor: "#79d0be"
+    shirtColor: _SHOP_THEME_COLORS.infoDim,
+    accentColor: _SHOP_THEME_COLORS.accentPrimary
   },
   {
     id: "cyber-guardian-outfit",
@@ -26,8 +34,8 @@ const SHOP_CATALOG = [
     price: 150,
     featuredIn: "special",
     shirtColor: "#183a57",
-    accentColor: "#38e0cf",
-    trimColor: "#8de9ff"
+    accentColor: _SHOP_THEME_COLORS.accentPrimary,
+    trimColor: _SHOP_THEME_COLORS.accentBright
   },
   {
     id: "investigator-outfit",
@@ -50,7 +58,7 @@ const SHOP_CATALOG = [
     featuredIn: "special",
     shirtColor: "#293047",
     accentColor: "#e7c86a",
-    trimColor: "#8de9ff"
+    trimColor: _SHOP_THEME_COLORS.accentBright
   },
   {
     id: "cyber-headset",
@@ -59,7 +67,7 @@ const SHOP_CATALOG = [
     category: "head",
     slot: "head",
     price: 80,
-    accessoryColor: "#39d8d0"
+    accessoryColor: _SHOP_THEME_COLORS.accentPrimary
   },
   {
     id: "security-visor",
@@ -68,7 +76,7 @@ const SHOP_CATALOG = [
     category: "eyewear",
     slot: "eyewear",
     price: 120,
-    accessoryColor: "#59cfea"
+    accessoryColor: _SHOP_THEME_COLORS.accentBright
   },
   {
     id: "detective-glasses",
@@ -77,7 +85,7 @@ const SHOP_CATALOG = [
     category: "eyewear",
     slot: "eyewear",
     price: 100,
-    accessoryColor: "#e9c66c"
+    accessoryColor: _SHOP_THEME_COLORS.warning
   },
   {
     id: "special-badge",
@@ -86,7 +94,7 @@ const SHOP_CATALOG = [
     category: "special",
     slot: "badge",
     price: 180,
-    accessoryColor: "#c8ec64"
+    accessoryColor: _SHOP_THEME_COLORS.accentLime
   }
 ];
 

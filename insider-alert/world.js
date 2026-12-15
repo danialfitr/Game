@@ -1,3 +1,11 @@
+const _WORLD_THEME_COLORS = typeof THEME !== "undefined" ? THEME.colors : {
+  bg0: "#050b12", bg1: "#07111f", bg2: "#0a1c2b", bg3: "#10263a", bg4: "#153251", bg5: "#1e3d5a",
+  text1: "#edf7ff", text2: "#c7dce5", text3: "#a9bdc7",
+  accentPrimary: "#54d6c5", accentBright: "#8de9ff", accentLime: "#c8ec64", accentTealDim: "#1d4a48",
+  info: "#79d7ff", infoDim: "#315d78", warning: "#ffd34e", danger: "#ff8c76", dangerBg: "#472b32",
+  purple: "#d0a4ff", purpleBg: "#34254b"
+};
+
 class World {
   constructor(tileSize = 48) {
     this.tileSize = tileSize;
@@ -363,11 +371,11 @@ class World {
 
   drawInteractable(ctx, object, quests, sideQuests) {
     const palette = {
-      terminal: ["#162b3c", "#71cde0"],
-      usb: ["#34254b", "#d0a4ff"],
-      "access-card": ["#173d38", "#6ed2a7"],
-      dashboard: ["#472b32", "#ff8c76"],
-      document: ["#574b35", "#e4c978"]
+      terminal: [_WORLD_THEME_COLORS.bg3, _WORLD_THEME_COLORS.accentBright],
+      usb: [_WORLD_THEME_COLORS.purpleBg, _WORLD_THEME_COLORS.purple],
+      "access-card": [_WORLD_THEME_COLORS.accentTealDim, _WORLD_THEME_COLORS.accentPrimary],
+      dashboard: [_WORLD_THEME_COLORS.dangerBg, _WORLD_THEME_COLORS.danger],
+      document: ["#574b35", _WORLD_THEME_COLORS.warning]
     };
     const [frameColor, screenColor] = palette[object.type] || palette.document;
     ctx.fillStyle = frameColor;
@@ -376,13 +384,13 @@ class World {
     ctx.fillRect(object.x + 4, object.y + 4, 26, 17);
     ctx.fillStyle = "#26343a";
     ctx.fillRect(object.x + 7, object.y + 7, 20, 11);
-    ctx.fillStyle = "#c8ec64";
+    ctx.fillStyle = _WORLD_THEME_COLORS.accentLime;
     ctx.fillRect(object.x + 13, object.y + 24, 7, 3);
     if (object.discoveryUntil > performance.now()) {
       const progress = (object.discoveryUntil - performance.now()) / 1100;
       ctx.save();
       ctx.globalAlpha = progress;
-      ctx.strokeStyle = "#c8ec64";
+      ctx.strokeStyle = _WORLD_THEME_COLORS.accentLime;
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(object.x + 17, object.y + 15, 17 + (1 - progress) * 24, 0, Math.PI * 2);
@@ -397,7 +405,7 @@ class World {
     const isSideQuestTarget = object.sideQuestId && sideQuestStatus !== "completed";
     if (isTarget || isComplete || isSideQuestTarget) {
       ctx.fillStyle = isComplete && !isTarget && !isSideQuestTarget
-        ? "#67d7a5" : "#ffd34e";
+        ? _WORLD_THEME_COLORS.accentPrimary : _WORLD_THEME_COLORS.warning;
       ctx.font = "bold 12px Courier New";
       ctx.textAlign = "center";
       ctx.fillText(isComplete && !isTarget && !isSideQuestTarget ? "✓" : "!",
@@ -420,7 +428,7 @@ class World {
 
   drawObstacle(ctx, obstacle) {
     if (obstacle.type === "wall") {
-      ctx.fillStyle = "#0b1721";
+      ctx.fillStyle = _WORLD_THEME_COLORS.bg2;
       ctx.fillRect(obstacle.x, obstacle.y, obstacle.w, obstacle.h);
       ctx.fillStyle = "#294657";
       ctx.fillRect(obstacle.x + 4, obstacle.y + 4, obstacle.w - 8, 8);
@@ -434,24 +442,24 @@ class World {
       ctx.fillRect(obstacle.x + 4, obstacle.y + 4, obstacle.w - 8, 10);
       const deskWidth = obstacle.w;
       for (let px = obstacle.x + 12; px < obstacle.x + deskWidth - 8; px += 36) {
-        ctx.fillStyle = "#1d3550";
+        ctx.fillStyle = _WORLD_THEME_COLORS.bg4;
         ctx.fillRect(px, obstacle.y + 18, 24, 16);
-        ctx.fillStyle = "#7db7d2";
+        ctx.fillStyle = _WORLD_THEME_COLORS.info;
         ctx.fillRect(px + 3, obstacle.y + 21, 18, 10);
       }
       return;
     }
 
     if (obstacle.type === "server") {
-      ctx.fillStyle = "#0a1018";
+      ctx.fillStyle = _WORLD_THEME_COLORS.bg0;
       ctx.fillRect(obstacle.x, obstacle.y, obstacle.w, obstacle.h);
       ctx.strokeStyle = "#557484";
       ctx.lineWidth = 3;
       ctx.strokeRect(obstacle.x + 3, obstacle.y + 3, obstacle.w - 6, obstacle.h - 6);
       for (let y = obstacle.y + 12; y < obstacle.y + obstacle.h - 8; y += 22) {
-        ctx.fillStyle = "#32d6a0";
+        ctx.fillStyle = _WORLD_THEME_COLORS.accentPrimary;
         ctx.fillRect(obstacle.x + 12, y, 5, 5);
-        ctx.fillStyle = "#1b6f71";
+        ctx.fillStyle = _WORLD_THEME_COLORS.accentTealDim;
         ctx.fillRect(obstacle.x + 22, y, obstacle.w - 34, 5);
       }
       return;

@@ -1,3 +1,11 @@
+const _DIALOGUE_THEME_COLORS = typeof THEME !== "undefined" ? THEME.colors : {
+  bg0: "#050b12", bg1: "#07111f", bg2: "#0a1c2b", bg3: "#10263a", bg4: "#153251", bg5: "#1e3d5a",
+  text1: "#edf7ff", text2: "#c7dce5", text3: "#a9bdc7",
+  accentPrimary: "#54d6c5", accentBright: "#8de9ff", accentLime: "#c8ec64", accentTealDim: "#1d4a48",
+  info: "#79d7ff", infoDim: "#315d78", warning: "#ffd34e", danger: "#ff8c76", dangerBg: "#472b32",
+  purple: "#d0a4ff", purpleBg: "#34254b"
+};
+
 const NPC_DIALOGUE = {
   "it-manager": {
     lines: quests => quests.currentChapter === 5
@@ -240,7 +248,7 @@ class DialogueSystem {
       return;
     }
     this.portrait.classList.remove("hidden");
-    context.fillStyle = "#0a1923";
+    context.fillStyle = _DIALOGUE_THEME_COLORS.bg2;
     context.fillRect(0, 0, this.portrait.width, this.portrait.height);
     context.fillStyle = npc.hair;
     context.fillRect(26, 13, 44, 18);
@@ -250,7 +258,7 @@ class DialogueSystem {
     context.fillRect(18, 59, 60, 33);
     context.fillStyle = npc.accent;
     context.fillRect(43, 61, 10, 28);
-    context.fillStyle = "#172533";
+    context.fillStyle = _DIALOGUE_THEME_COLORS.bg2;
     context.fillRect(37, 38, 5, 4);
     context.fillRect(54, 38, 5, 4);
   }

@@ -1,5 +1,114 @@
+/**
+ * Reusable keyboard navigation & focus-trap helper for menus and modals.
+ * Supports Arrow/WASD focus movement, Enter/Space activation, Tab trap,
+ * Escape close, and focus restoration.
+ */
+class ModalNavigator {
+  constructor() {
+    this.stack = [];
+    this.handleKeyDown = this.handleKeyDown.bind(this);
+    document.addEventListener("keydown", this.handleKeyDown, true);
+  }
+
+  getFocusable(container) {
+    if (!container) return [];
+    const candidates = container.querySelectorAll(
+      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    );
+    return Array.from(candidates).filter(el => {
+      if (el.classList.contains("hidden")) return false;
+      const style = window.getComputedStyle(el);
+      return style.display !== "none" && style.visibility !== "hidden";
+    });
+  }
+
+  open(container, options = {}) {
+    if (!container) return;
+    this.stack = this.stack.filter(entry => entry.container !== container);
+    const entry = {
+      container,
+      onClose: options.onClose || null,
+      trapFocus: options.trapFocus !== false,
+      previousFocus: document.activeElement instanceof HTMLElement ? document.activeElement : null
+    };
+    this.stack.push(entry);
+    const focusables = this.getFocusable(container);
+    if (focusables.length > 0) {
+      focusables[0].focus({ preventScroll: true });
+    }
+  }
+
+  close(container) {
+    const idx = this.stack.findIndex(entry => entry.container === container);
+    if (idx === -1) return;
+    const [entry] = this.stack.splice(idx, 1);
+    if (entry.previousFocus && document.contains(entry.previousFocus)) {
+      const style = window.getComputedStyle(entry.previousFocus);
+      if (style.display !== "none" && style.visibility !== "hidden") {
+        entry.previousFocus.focus({ preventScroll: true });
+      }
+    }
+  }
+
+  activeEntry() {
+    for (let i = this.stack.length - 1; i >= 0; i--) {
+      const entry = this.stack[i];
+      if (!entry.container.classList.contains("hidden")) return entry;
+    }
+    return null;
+  }
+
+  handleKeyDown(event) {
+    const entry = this.activeEntry();
+    if (!entry) return;
+    const tag = event.target && event.target.tagName ? event.target.tagName.toLowerCase() : "";
+    const inTextInput = tag === "input" || tag === "textarea" || tag === "select";
+
+    if (event.key === "Escape" && entry.onClose) {
+      event.preventDefault();
+      event.stopPropagation();
+      entry.onClose();
+      return;
+    }
+
+    const focusables = this.getFocusable(entry.container);
+    if (focusables.length === 0) return;
+
+    if (event.key === "Tab" && entry.trapFocus) {
+      const currentIdx = focusables.indexOf(document.activeElement);
+      const nextIdx = event.shiftKey
+        ? (currentIdx <= 0 ? focusables.length - 1 : currentIdx - 1)
+        : (currentIdx === -1 || currentIdx >= focusables.length - 1 ? 0 : currentIdx + 1);
+      event.preventDefault();
+      focusables[nextIdx].focus({ preventScroll: true });
+      return;
+    }
+
+    if (inTextInput) return;
+
+    const lower = event.key.toLowerCase();
+    const isNext = event.key === "ArrowDown" || event.key === "ArrowRight" || lower === "s" || lower === "d";
+    const isPrev = event.key === "ArrowUp" || event.key === "ArrowLeft" || lower === "w" || lower === "a";
+
+    if (isNext || isPrev) {
+      event.preventDefault();
+      event.stopPropagation();
+      const currentIdx = focusables.indexOf(document.activeElement);
+      const delta = isNext ? 1 : -1;
+      const nextIdx = currentIdx === -1
+        ? 0
+        : (currentIdx + delta + focusables.length) % focusables.length;
+      focusables[nextIdx].focus({ preventScroll: true });
+    }
+  }
+}
+
 class UI {
   constructor() {
+    this.modalNav = new ModalNavigator();
+    this.menuFx = typeof MenuBackgroundFX === "function"
+      ? new MenuBackgroundFX(document.getElementById("main-menu-canvas"))
+      : null;
     this.menu = document.getElementById("main-menu");
     this.storyIntroPanel = document.getElementById("story-intro-panel");
     this.pauseMenu = document.getElementById("pause-menu");
@@ -63,7 +172,10 @@ class UI {
       button.setAttribute("aria-label", expanded ? "Minimize minimap" : "Expand minimap");
     });
     window.addEventListener("orientationchange", () => this.updateInputMode());
-    window.addEventListener("resize", () => this.updateInputMode());
+    window.addEventListener("resize", () => {
+      this.updateInputMode();
+      if (this.menuFx && !this.menu.classList.contains("hidden")) this.menuFx.resize();
+    });
     if (window.screen.orientation &&
         typeof window.screen.orientation.addEventListener === "function") {
       window.screen.orientation.addEventListener("change", () => this.updateInputMode());
@@ -75,6 +187,9 @@ class UI {
 
   showGame() {
     this.gameVisible = true;
+    this.modalNav.close(this.menu);
+    this.modalNav.close(this.pauseMenu);
+    if (this.menuFx) this.menuFx.stop();
     this.menu.classList.add("hidden");
     this.pauseMenu.classList.add("hidden");
     this.hud.classList.remove("hidden");
@@ -94,6 +209,7 @@ class UI {
 
   showMainMenu() {
     this.gameVisible = false;
+    this.modalNav.close(this.pauseMenu);
     this.menu.classList.remove("hidden");
     this.pauseMenu.classList.add("hidden");
     this.hud.classList.add("hidden");
@@ -102,11 +218,14 @@ class UI {
     this.navigationWidget.classList.add("hidden");
     this.touchControls.classList.add("hidden");
     this.updateOrientationHint();
+    if (this.menuFx) this.menuFx.start();
+    this.modalNav.open(this.menu, { trapFocus: false });
   }
 
-  showPause() {
+  showPause(onClose = null) {
     this.inventoryPanel.classList.add("hidden");
     this.pauseMenu.classList.remove("hidden");
+    this.modalNav.open(this.pauseMenu, { trapFocus: true, onClose });
   }
 
   showQuestTracker(visible) {
@@ -343,6 +462,7 @@ class UI {
 
   hidePause() {
     this.pauseMenu.classList.add("hidden");
+    this.modalNav.close(this.pauseMenu);
   }
 
   showInventory() {
@@ -372,8 +492,14 @@ class UI {
     this.rotateHint.classList.toggle("hidden", !portrait);
   }
 
-  showContinue(hasSave) {
+  showContinue(hasSave, summary = null) {
     this.continueButton.classList.toggle("hidden", !hasSave);
+    if (hasSave && summary) {
+      this.continueButton.textContent =
+        "Continue · Ch. " + summary.chapter + " · " + summary.score + " SP";
+    } else {
+      this.continueButton.textContent = "Continue Game";
+    }
   }
 
   updateLearningMenuState(unlocked, progressPercent = 0) {

@@ -1,3 +1,11 @@
+const _GAME_THEME_COLORS = typeof THEME !== "undefined" ? THEME.colors : {
+  bg0: "#050b12", bg1: "#07111f", bg2: "#0a1c2b", bg3: "#10263a", bg4: "#153251", bg5: "#1e3d5a",
+  text1: "#edf7ff", text2: "#c7dce5", text3: "#a9bdc7",
+  accentPrimary: "#54d6c5", accentBright: "#8de9ff", accentLime: "#c8ec64", accentTealDim: "#1d4a48",
+  info: "#79d7ff", infoDim: "#315d78", warning: "#ffd34e", danger: "#ff8c76", dangerBg: "#472b32",
+  purple: "#d0a4ff", purpleBg: "#34254b"
+};
+
 const canvas = document.getElementById("game-canvas");
 const ctx = canvas.getContext("2d", { alpha: false });
 ctx.imageSmoothingEnabled = false;
@@ -24,7 +32,7 @@ const tutorialNpcs = [
     skin: "#d6b08a",
     hair: "#2b3042",
     shirt: "#24665f",
-    accent: "#c8ec64"
+    accent: _GAME_THEME_COLORS.accentLime
   })
 ];
 let npcs = mainNpcs;
@@ -217,9 +225,9 @@ function drawToastObject(viewport) {
   const width = Math.min(viewport.width - 24, 420);
   ctx.fillStyle = "rgba(4, 13, 21, 0.94)";
   ctx.fillRect(12, 58, width, 60);
-  ctx.strokeStyle = "#6ed2a7";
+  ctx.strokeStyle = _GAME_THEME_COLORS.accentPrimary;
   ctx.strokeRect(12, 58, width, 60);
-  ctx.fillStyle = "#edf7ff";
+  ctx.fillStyle = _GAME_THEME_COLORS.text1;
   ctx.font = "12px Courier New";
   wrapCanvasText(ctx, toastObject, 22, 78, Math.min(viewport.width - 44, 400), 16);
 }
@@ -595,6 +603,15 @@ function hasStoryProgress(saved) {
   );
 }
 
+function getContinueSummary(saved) {
+  if (!hasStoryProgress(saved)) return null;
+  const chapter = Number.isInteger(saved.currentMission) && saved.currentMission > 0
+    ? saved.currentMission
+    : 1;
+  const score = Number.isFinite(saved.score) ? Math.max(0, Math.round(saved.score)) : 0;
+  return { chapter, score };
+}
+
 function createTutorialQuests() {
   const progress = {
     "talk-coach": false,
@@ -817,7 +834,8 @@ function exitTutorialMode(openDashboard = true) {
     savedMainPlayer = null;
   }
   ui.showMainMenu();
-  ui.showContinue(hasStoryProgress(mainQuests.saveState()));
+  const mainState = mainQuests.saveState();
+  ui.showContinue(hasStoryProgress(mainState), getContinueSummary(mainState));
   ui.updateLearningMenuState(learning.storyModeUnlocked, learning.overallProgressPercent);
   if (openDashboard && learningUI) {
     learningUI.open("dashboard");
@@ -949,7 +967,7 @@ function saveProgress(showMessage = true) {
   const nativeStorage = window.insiderAlertNative;
   const nativeWrite = persistNativeSave(serialized);
   if (browserSaved || (nativeStorage && nativeStorage.isNative)) {
-    ui.showContinue(hasStoryProgress(save));
+    ui.showContinue(hasStoryProgress(save), getContinueSummary(save));
   }
   if (showMessage) {
     if (nativeStorage && nativeStorage.isNative) {
@@ -1086,7 +1104,8 @@ function returnToTitle() {
   ui.hideMissionNotification();
   ui.hideTutorialBanner();
   ui.showMainMenu();
-  ui.showContinue(hasStoryProgress(mainQuests.saveState()));
+  const mainState = mainQuests.saveState();
+  ui.showContinue(hasStoryProgress(mainState), getContinueSummary(mainState));
   ui.updateLearningMenuState(learning.storyModeUnlocked, learning.overallProgressPercent);
 }
 
@@ -1204,7 +1223,7 @@ function togglePause() {
     if (tutorialActive && tutorialSession && tutorialSession.stepId === "pauseInventory") {
       tutorialSession.pauseOpened = true;
     }
-    ui.showPause();
+    ui.showPause(togglePause);
     saveProgress(false);
   } else {
     ui.hidePause();
@@ -1607,6 +1626,7 @@ document.getElementById("continue-button").addEventListener("click", () => {
   void continueGame();
 });
 document.getElementById("resume-button").addEventListener("click", togglePause);
+document.getElementById("pause-close-button").addEventListener("click", togglePause);
 document.getElementById("save-button").addEventListener("click", () => saveProgress(true));
 document.getElementById("shop-button").addEventListener("click", () => {
   if (!running || paused || securityStore.isOpen || sideQuestUI.isOpen ||
@@ -1679,8 +1699,9 @@ document.addEventListener("visibilitychange", () => {
 async function initializeApplication() {
   startupPromise = loadSavedProgress();
   const existingSave = await startupPromise;
-  ui.showContinue(hasStoryProgress(existingSave));
+  ui.showContinue(hasStoryProgress(existingSave), getContinueSummary(existingSave));
   initializeSystems(existingSave || {});
+  ui.showMainMenu();
   resizeCanvas();
   startLoop();
 
