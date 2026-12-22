@@ -4,9 +4,16 @@
 
 :root {
   color-scheme: dark;
-  font-family: "Courier New", monospace;
+  font-family: "Trebuchet MS", "Segoe UI", sans-serif;
   background: #07111f;
   color: #edf7ff;
+  --ink: #07111f;
+  --panel: #10263a;
+  --panel-raised: #16384a;
+  --line: #46758a;
+  --mint: #78dfb2;
+  --aqua: #91e8f4;
+  --sun: #f3cf70;
 }
 
 body {
@@ -2689,4 +2696,552 @@ body {
   .learning-lesson-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* Title screen and shared RPG interface finish */
+#game-shell {
+  border: 1px solid rgba(145, 232, 244, 0.55);
+  border-radius: 10px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.56), 0 0 0 1px rgba(243, 207, 112, 0.12);
+}
+
+#main-menu.menu-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+  justify-items: center;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: clamp(20px, 5vh, 42px) clamp(20px, 6vw, 72px);
+  background:
+    linear-gradient(110deg, rgba(6, 18, 30, 0.48), rgba(6, 18, 30, 0.78)),
+    radial-gradient(ellipse at 18% 82%, rgba(32, 132, 112, 0.32), transparent 42%),
+    linear-gradient(145deg, rgba(21, 50, 81, 0.26), rgba(9, 24, 39, 0.48));
+  text-align: left;
+  isolation: isolate;
+}
+
+#main-menu.menu-panel::before,
+#main-menu.menu-panel::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  content: "";
+  pointer-events: none;
+}
+
+#main-menu.menu-panel::before {
+  background:
+    radial-gradient(ellipse at 78% 18%, rgba(141, 233, 255, 0.12), transparent 27%),
+    radial-gradient(ellipse at 12% 100%, rgba(200, 236, 100, 0.1), transparent 28%);
+  animation: menu-lights 12s ease-in-out infinite alternate;
+}
+
+#main-menu.menu-panel::after {
+  opacity: 0.16;
+  background: repeating-linear-gradient(
+    0deg, transparent 0 31px, rgba(145, 232, 244, 0.12) 32px, transparent 33px
+  );
+  mask-image: linear-gradient(90deg, transparent, #000 30%, #000 72%, transparent);
+}
+
+.menu-layout {
+  width: min(940px, 100%);
+  min-width: 0;
+  min-height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(300px, 1.05fr);
+  align-items: center;
+  gap: clamp(24px, 5vw, 64px);
+  margin: auto;
+}
+
+.menu-brand {
+  min-width: 0;
+}
+
+.menu-brand-mark {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.menu-logo {
+  width: clamp(42px, 6vw, 64px);
+  height: clamp(42px, 6vw, 64px);
+  flex: 0 0 auto;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 5px 0 rgba(0, 0, 0, 0.3));
+}
+
+.menu-brand .eyebrow {
+  color: var(--mint);
+  font-size: clamp(9px, 1.2vw, 12px);
+  letter-spacing: 0.18em;
+  line-height: 1.5;
+}
+
+#main-menu.menu-panel h1 {
+  margin: 0;
+  color: var(--aqua);
+  font-family: "Courier New", monospace;
+  font-size: clamp(32px, 5.2vw, 64px);
+  letter-spacing: 0.04em;
+  line-height: 0.98;
+  text-shadow: 3px 4px 0 #17425e, 6px 7px 0 rgba(7, 17, 31, 0.9);
+}
+
+#main-menu.menu-panel h2 {
+  margin: 13px 0 8px;
+  color: #f3cf70;
+  font-family: "Courier New", monospace;
+  font-size: clamp(13px, 1.8vw, 20px);
+  letter-spacing: 0.08em;
+  text-align: left;
+}
+
+.menu-tagline {
+  margin: 0 0 20px;
+  color: #d3e4e6;
+  font-size: clamp(13px, 1.5vw, 16px);
+  line-height: 1.5;
+}
+
+.menu-learning-status {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0;
+  padding: 9px 11px;
+  border: 1px solid rgba(243, 207, 112, 0.72);
+  background: rgba(8, 24, 37, 0.86);
+  color: #f3d987;
+  font: 700 10px/1.5 "Courier New", monospace;
+  letter-spacing: 0.04em;
+}
+
+.menu-learning-status.unlocked {
+  border-color: var(--mint);
+  color: #adf1cd;
+}
+
+.menu-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: center;
+  gap: 9px;
+  padding: clamp(12px, 2.2vw, 22px);
+  border: 1px solid rgba(145, 232, 244, 0.32);
+  background: linear-gradient(145deg, rgba(10, 29, 43, 0.83), rgba(9, 25, 38, 0.92));
+  box-shadow: 8px 8px 0 rgba(3, 10, 17, 0.48), inset 0 0 0 1px rgba(243, 207, 112, 0.08);
+  backdrop-filter: blur(5px);
+}
+
+.menu-actions button {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 9px 12px;
+  border: 1px solid rgba(120, 223, 178, 0.74);
+  border-radius: 3px;
+  background: linear-gradient(180deg, rgba(22, 56, 74, 0.96), rgba(13, 37, 54, 0.98));
+  color: #f0f8f6;
+  font: 700 clamp(10px, 1.2vw, 13px)/1.2 "Courier New", monospace;
+  text-align: left;
+  text-transform: uppercase;
+  box-shadow: 0 3px 0 rgba(3, 11, 18, 0.6);
+  transition: transform 140ms ease, border-color 140ms ease, background 140ms ease, box-shadow 140ms ease;
+}
+
+.menu-actions button::before {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(145, 232, 244, 0.4);
+  background: rgba(5, 20, 32, 0.58);
+  color: var(--aqua);
+  content: attr(data-icon);
+  font: 700 13px/1 "Segoe UI Symbol", "Courier New", monospace;
+  text-align: center;
+}
+
+.menu-actions .menu-primary {
+  grid-column: 1 / -1;
+  border-color: #f3cf70;
+  background: linear-gradient(180deg, #806a36, #514925);
+  color: #fff7db;
+}
+
+.menu-actions .menu-primary::before {
+  border-color: rgba(243, 207, 112, 0.58);
+  color: #f3cf70;
+}
+
+.menu-actions button:hover,
+.menu-actions button:focus-visible {
+  border-color: #f3cf70;
+  background: linear-gradient(180deg, #215a5c, #16434c);
+  transform: translateY(-2px);
+  box-shadow: 0 5px 0 rgba(3, 11, 18, 0.6);
+  outline: 2px solid rgba(243, 207, 112, 0.45);
+  outline-offset: 2px;
+}
+
+.menu-actions .menu-primary:hover,
+.menu-actions .menu-primary:focus-visible {
+  background: linear-gradient(180deg, #a38240, #6b5b2c);
+}
+
+.menu-actions button:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 rgba(3, 11, 18, 0.6);
+}
+
+.menu-actions button.is-locked {
+  border-color: #567183;
+  color: #b7c8ce;
+}
+
+#main-menu:not(.hidden) ~ .desktop-hint {
+  display: none;
+}
+
+.eyebrow,
+.hud-label {
+  font-family: "Courier New", monospace;
+}
+
+.dialog-card {
+  border-radius: 4px;
+  border-color: rgba(120, 223, 178, 0.9);
+  background: linear-gradient(150deg, #163448, #0d2234 80%);
+  box-shadow: 8px 8px 0 rgba(3, 10, 17, 0.72), inset 0 0 0 1px rgba(145, 232, 244, 0.1);
+}
+
+.dialog-card p:not(.eyebrow),
+.learning-points,
+.learning-example-box p,
+.journal-mission p,
+.journal-mission li {
+  font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+}
+
+.dialog-card button,
+.dialogue-choices button,
+.side-quest-answer,
+.side-quest-action,
+.shop-action-button,
+.learning-action-btn {
+  border-radius: 3px;
+  transition: transform 130ms ease, border-color 130ms ease, background-color 130ms ease;
+}
+
+.dialog-card button:hover,
+.dialog-card button:focus-visible {
+  border-color: var(--sun);
+  background-color: #1b5858;
+}
+
+:is(button, input, [tabindex]):focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 3px;
+}
+
+.hud-card,
+.quest-tracker,
+.navigation-widget,
+.minimap-toggle,
+.tutorial-banner {
+  border-color: rgba(145, 232, 244, 0.72);
+  border-radius: 3px;
+  box-shadow: 0 4px 0 rgba(2, 8, 13, 0.65), inset 0 0 0 1px rgba(243, 207, 112, 0.08);
+}
+
+.hud-card {
+  background: linear-gradient(145deg, rgba(13, 36, 52, 0.95), rgba(6, 18, 31, 0.96));
+}
+
+.hud-label {
+  color: var(--mint);
+}
+
+.score-card {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+}
+
+.hud-actions {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.score-card .hud-button {
+  min-width: 44px;
+  min-height: 40px;
+  padding: 5px 8px;
+  border-color: rgba(120, 223, 178, 0.8);
+  border-radius: 3px;
+  background: rgba(16, 48, 62, 0.98);
+  color: #f0f8f6;
+  font-size: 9px;
+}
+
+.score-card .hud-button:hover,
+.score-card .hud-button:focus-visible {
+  border-color: var(--sun);
+  background: #1d6259;
+}
+
+.setting-row,
+.setting-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid rgba(145, 232, 244, 0.35);
+  background: rgba(5, 15, 25, 0.56);
+  text-align: left;
+}
+
+.setting-row > span:first-child,
+.setting-toggle > span {
+  display: grid;
+  gap: 4px;
+}
+
+.setting-row strong,
+.setting-toggle strong {
+  color: #eaf6f3;
+  font-size: 13px;
+}
+
+.setting-row small,
+.setting-toggle small {
+  color: #b9cdd2;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.setting-range {
+  min-width: min(190px, 45%);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+#volume-slider {
+  width: 100%;
+  min-height: 32px;
+  accent-color: var(--mint);
+  touch-action: pan-x;
+}
+
+#volume-value {
+  min-width: 38px;
+  color: var(--sun);
+  font: 700 12px "Courier New", monospace;
+  text-align: right;
+}
+
+.setting-toggle {
+  justify-content: flex-start;
+  cursor: pointer;
+}
+
+.setting-toggle input {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+  accent-color: var(--mint);
+}
+
+.touch-button {
+  border-radius: 50%;
+  border-color: rgba(145, 232, 244, 0.86);
+  background: rgba(13, 36, 52, 0.88);
+  box-shadow: 0 4px 0 rgba(3, 10, 17, 0.65), inset 0 0 0 4px rgba(145, 232, 244, 0.08);
+}
+
+.interact-button {
+  border-radius: 18px;
+  border-color: var(--sun);
+}
+
+@keyframes menu-lights {
+  from { opacity: 0.58; transform: translateX(-1%); }
+  to { opacity: 1; transform: translateX(1%); }
+}
+
+@media (max-width: 700px) {
+  #main-menu.menu-panel {
+    padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  }
+
+  .menu-layout {
+    width: min(640px, 100%);
+    min-width: 0;
+    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+    gap: 10px;
+  }
+
+  .menu-brand-mark {
+    margin-bottom: 4px;
+  }
+
+  .menu-logo {
+    width: 38px;
+    height: 38px;
+  }
+
+  #main-menu.menu-panel h1 {
+    font-size: clamp(28px, 8vw, 48px);
+  }
+
+  #main-menu.menu-panel h2 {
+    margin: 6px 0 2px;
+    font-size: clamp(12px, 3.4vw, 17px);
+  }
+
+  .menu-tagline {
+    margin: 0 0 8px;
+    font-size: 12px;
+  }
+
+  .menu-learning-status {
+    padding: 6px 8px;
+    font-size: 9px;
+  }
+
+  .menu-actions {
+    min-width: 0;
+    gap: 5px;
+    padding: 7px;
+  }
+
+  .menu-actions button {
+    min-height: 40px;
+    gap: 6px;
+    padding: 5px;
+    font-size: 9px;
+  }
+
+  .menu-actions button::before {
+    width: 18px;
+    height: 18px;
+    flex-basis: 18px;
+  }
+
+  .score-card {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .score-card .hud-button {
+    min-width: 36px;
+    min-height: 38px;
+    padding: 4px 5px;
+    font-size: 8px;
+  }
+
+  .hud-actions {
+    gap: 3px;
+  }
+}
+
+@media (max-width: 700px) and (orientation: portrait) {
+  .menu-layout {
+    width: min(540px, 100%);
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .menu-actions {
+    gap: 7px;
+    padding: 10px;
+  }
+
+  .menu-actions button {
+    min-height: 46px;
+    padding: 7px;
+    font-size: 10px;
+  }
+}
+
+@media (max-height: 540px) and (orientation: landscape) {
+  #main-menu.menu-panel {
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+
+  .menu-layout {
+    gap: 22px;
+  }
+
+  .menu-brand-mark {
+    margin-bottom: 4px;
+  }
+
+  .menu-logo {
+    width: 40px;
+    height: 40px;
+  }
+
+  #main-menu.menu-panel h1 {
+    font-size: clamp(28px, 7vh, 46px);
+  }
+
+  #main-menu.menu-panel h2 {
+    margin: 5px 0;
+    font-size: 14px;
+  }
+
+  .menu-tagline {
+    margin-bottom: 8px;
+    font-size: 12px;
+  }
+
+  .menu-learning-status {
+    padding: 5px 7px;
+    font-size: 9px;
+  }
+
+  .menu-actions {
+    gap: 6px;
+    padding: 9px;
+  }
+
+  .menu-actions button {
+    min-height: 40px;
+    padding: 5px 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.reduce-motion *,
+.reduce-motion *::before,
+.reduce-motion *::after {
+  scroll-behavior: auto !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
 }

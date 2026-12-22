@@ -31,6 +31,14 @@ prompt appears in portrait mode and clears automatically when the device is
 horizontal. Use the bottom-left joystick to move and the bottom-right buttons
 to interact, open inventory, or pause.
 
+The title screen and in-game HUD adapt to short desktop windows and mobile
+screens. Desktop gameplay includes direct Inventory and Pause controls alongside
+the Security Store. Settings provide a synthesized ambient melody and sound
+effects volume control, mute, and a reduced-motion option. These preferences
+are saved separately in the current browser's local storage and do not change
+game progress. Audio is generated with the browser Web Audio API; no external
+music or image assets are required.
+
 ## Public web hosting (Netlify or Vercel)
 
 The hosting configurations in `netlify.toml` and `vercel.json` build this

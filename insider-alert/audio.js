@@ -4,11 +4,50 @@ class SoundFX {
     this.context = AudioContextClass ? new AudioContextClass() : null;
     this.stepTimer = 0;
     this.muted = false;
+    this.volume = 0.4;
+    this.musicTimer = null;
+    this.musicNote = 0;
   }
 
   unlock() {
     if (this.context && this.context.state === "suspended") {
-      this.context.resume().catch(error => console.warn("Audio could not be started.", error));
+      this.context.resume()
+        .then(() => this.startMusic())
+        .catch(error => console.warn("Audio could not be started.", error));
+    } else {
+      this.startMusic();
+    }
+  }
+
+  startMusic() {
+    if (!this.context || this.muted || this.musicTimer !== null) return;
+    const notes = [261.63, 329.63, 392, 329.63, 293.66, 349.23, 392, 349.23];
+    const playNote = () => {
+      this.musicTimer = null;
+      if (this.muted || this.context.state !== "running") return;
+      const now = this.context.currentTime;
+      const oscillator = this.context.createOscillator();
+      const gain = this.context.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(notes[this.musicNote], now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.012 * this.volume, now + 0.35);
+      gain.gain.setValueAtTime(0.012 * this.volume, now + 0.9);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.7);
+      oscillator.connect(gain);
+      gain.connect(this.context.destination);
+      oscillator.start(now);
+      oscillator.stop(now + 1.75);
+      this.musicNote = (this.musicNote + 1) % notes.length;
+      this.musicTimer = window.setTimeout(playNote, 1900);
+    };
+    playNote();
+  }
+
+  stopMusic() {
+    if (this.musicTimer !== null) {
+      window.clearTimeout(this.musicTimer);
+      this.musicTimer = null;
     }
   }
 
@@ -33,7 +72,7 @@ class SoundFX {
     if (kind === "mission" || kind === "complete") {
       oscillator.frequency.setValueAtTime(frequency * 1.25, now + duration * 0.45);
     }
-    gain.gain.setValueAtTime(kind === "step" ? 0.018 : 0.07, now);
+    gain.gain.setValueAtTime((kind === "step" ? 0.018 : 0.07) * this.volume, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
     oscillator.connect(gain);
     gain.connect(this.context.destination);
@@ -43,7 +82,16 @@ class SoundFX {
 
   toggleMuted() {
     this.muted = !this.muted;
+    if (this.muted) this.stopMusic();
+    else this.startMusic();
     return this.muted;
+  }
+
+  setVolume(volume) {
+    if (!Number.isFinite(volume)) {
+      throw new TypeError("Sound volume must be a finite number.");
+    }
+    this.volume = Math.max(0, Math.min(1, volume));
   }
 
   updateFootsteps(moving, deltaSeconds) {

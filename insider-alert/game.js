@@ -29,6 +29,7 @@ const tutorialNpcs = [
 ];
 let npcs = mainNpcs;
 const SAVE_KEY = "insider-alert-save-v1";
+const PREFERENCES_KEY = "insider-alert-preferences-v1";
 const allOfficeLocations = mainWorld.rooms.map(room => room.name);
 const soundFx = new SoundFX();
 
@@ -1348,6 +1349,66 @@ function toggleSound() {
     button.textContent = muted ? "Sound: Off" : "Sound: On";
     button.setAttribute("aria-pressed", String(muted));
   });
+  savePreferences();
+}
+
+function readPreferences() {
+  const defaultPreferences = {
+    volume: 0.4,
+    muted: false,
+    reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  };
+  try {
+    const stored = localStorage.getItem(PREFERENCES_KEY);
+    if (!stored) return defaultPreferences;
+    const preferences = JSON.parse(stored);
+    return {
+      volume: Number.isFinite(preferences.volume)
+        ? Math.max(0, Math.min(1, preferences.volume))
+        : defaultPreferences.volume,
+      muted: typeof preferences.muted === "boolean"
+        ? preferences.muted
+        : defaultPreferences.muted,
+      reducedMotion: typeof preferences.reducedMotion === "boolean"
+        ? preferences.reducedMotion
+        : defaultPreferences.reducedMotion
+    };
+  } catch (error) {
+    console.warn("Accessibility preferences could not be loaded.", error);
+    return defaultPreferences;
+  }
+}
+
+function savePreferences() {
+  const volume = Number(document.getElementById("volume-slider").value);
+  const reducedMotion = document.getElementById("reduced-motion-toggle").checked;
+  try {
+    localStorage.setItem(PREFERENCES_KEY, JSON.stringify({
+      volume,
+      muted: soundFx.muted,
+      reducedMotion
+    }));
+  } catch (error) {
+    console.error("Accessibility preferences could not be saved.", error);
+    ui.showToast("Preferences could not be saved in this browser.");
+  }
+}
+
+function initializePreferences() {
+  const preferences = readPreferences();
+  const volumeSlider = document.getElementById("volume-slider");
+  const reducedMotionToggle = document.getElementById("reduced-motion-toggle");
+  const volumeValue = document.getElementById("volume-value");
+  volumeSlider.value = String(preferences.volume);
+  volumeValue.value = Math.round(preferences.volume * 100) + "%";
+  reducedMotionToggle.checked = preferences.reducedMotion;
+  soundFx.setVolume(preferences.volume);
+  soundFx.muted = preferences.muted;
+  document.documentElement.classList.toggle("reduce-motion", preferences.reducedMotion);
+  document.querySelectorAll(".sound-toggle").forEach(button => {
+    button.textContent = preferences.muted ? "Sound: Off" : "Sound: On";
+    button.setAttribute("aria-pressed", String(preferences.muted));
+  });
 }
 
 function findNearbyNpc(targetX, targetY) {
@@ -1543,6 +1604,7 @@ function bindTouchButton(id, callback) {
 }
 
 window.addEventListener("keydown", event => {
+  soundFx.unlock();
   const key = event.key.toLowerCase();
   if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", " ", "i", "e"].includes(key)) {
     event.preventDefault();
@@ -1574,6 +1636,8 @@ window.addEventListener("keydown", event => {
   }
   keys.add(key);
 });
+
+document.addEventListener("pointerdown", () => soundFx.unlock(), { once: true });
 
 window.addEventListener("keyup", event => {
   keys.delete(event.key.toLowerCase());
@@ -1613,6 +1677,8 @@ document.getElementById("shop-button").addEventListener("click", () => {
       dialogue.isOpen || settingsOpen) return;
   openStore();
 });
+document.getElementById("inventory-hud-button").addEventListener("click", openInventory);
+document.getElementById("pause-hud-button").addEventListener("click", togglePause);
 document.getElementById("main-menu-shop-button").addEventListener("click", openStore);
 document.getElementById("pause-shop-button").addEventListener("click", openStore);
 document.getElementById("main-menu-side-quests-button").addEventListener("click", () => {
@@ -1636,6 +1702,17 @@ document.getElementById("journal-button").addEventListener("click", openJournal)
 document.getElementById("journal-close-button").addEventListener("click", closeJournal);
 document.querySelectorAll(".sound-toggle").forEach(button => {
   button.addEventListener("click", toggleSound);
+});
+document.getElementById("volume-slider").addEventListener("input", event => {
+  const volume = Number(event.currentTarget.value);
+  soundFx.setVolume(volume);
+  document.getElementById("volume-value").value = Math.round(volume * 100) + "%";
+  savePreferences();
+});
+document.getElementById("reduced-motion-toggle").addEventListener("change", event => {
+  const reducedMotion = event.currentTarget.checked;
+  document.documentElement.classList.toggle("reduce-motion", reducedMotion);
+  savePreferences();
 });
 document.getElementById("results-close-button").addEventListener("click", () => {
   finalResultsOpen = false;
@@ -1677,6 +1754,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 async function initializeApplication() {
+  initializePreferences();
   startupPromise = loadSavedProgress();
   const existingSave = await startupPromise;
   ui.showContinue(hasStoryProgress(existingSave));
