@@ -5,6 +5,10 @@ const projectRoot = path.resolve(__dirname, "..");
 const webDirectory = path.join(projectRoot, "www");
 const webFiles = [
   "style.css",
+  "theme.js",
+  "menu-fx.js",
+  "notifications.js",
+  "tutorial.js",
   "world.js",
   "player.js",
   "npc.js",

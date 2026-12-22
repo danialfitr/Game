@@ -1,3 +1,11 @@
+const _NAV_THEME_COLORS = typeof THEME !== "undefined" ? THEME.colors : {
+  bg0: "#050b12", bg1: "#07111f", bg2: "#0a1c2b", bg3: "#10263a", bg4: "#153251", bg5: "#1e3d5a",
+  text1: "#edf7ff", text2: "#c7dce5", text3: "#a9bdc7",
+  accentPrimary: "#54d6c5", accentBright: "#8de9ff", accentLime: "#c8ec64", accentTealDim: "#1d4a48",
+  info: "#79d7ff", infoDim: "#315d78", warning: "#ffd34e", danger: "#ff8c76", dangerBg: "#472b32",
+  purple: "#d0a4ff", purpleBg: "#34254b"
+};
+
 class MinHeap {
   constructor() {
     this.items = [];
@@ -230,7 +238,7 @@ class Navigation {
     const x = this.destination.x - camera.x;
     const y = this.destination.y - camera.y - 24;
     ctx.save();
-    ctx.fillStyle = "#ffd34e";
+    ctx.fillStyle = _NAV_THEME_COLORS.warning;
     ctx.font = "bold 20px Courier New";
     ctx.textAlign = "center";
     ctx.fillText("!", x, y);
@@ -247,7 +255,7 @@ class Navigation {
     const scaleX = width / this.world.width;
     const scaleY = height / this.world.height;
     ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = "#0a1923";
+    ctx.fillStyle = _NAV_THEME_COLORS.bg2;
     ctx.fillRect(0, 0, width, height);
 
     for (const room of rooms) {
@@ -257,7 +265,7 @@ class Navigation {
       const h = room.h * this.world.tileSize * scaleY;
       ctx.fillStyle = "rgba(61, 108, 126, 0.36)";
       ctx.fillRect(x, y, w, h);
-      ctx.strokeStyle = "#4d7c91";
+      ctx.strokeStyle = _NAV_THEME_COLORS.infoDim;
       ctx.lineWidth = 1;
       ctx.strokeRect(x, y, w, h);
     }
@@ -268,22 +276,22 @@ class Navigation {
       for (let i = 1; i < this.path.length; i++) {
         ctx.lineTo(this.path[i].x * scaleX, this.path[i].y * scaleY);
       }
-      ctx.strokeStyle = "#ffd34e";
+      ctx.strokeStyle = _NAV_THEME_COLORS.warning;
       ctx.lineWidth = 2;
       ctx.stroke();
     }
 
     for (const npc of npcs) {
-      ctx.fillStyle = "#79d7ff";
+      ctx.fillStyle = _NAV_THEME_COLORS.info;
       ctx.fillRect((npc.x + npc.w / 2) * scaleX - 2, (npc.y + npc.h / 2) * scaleY - 2, 4, 4);
     }
     if (destination) {
-      ctx.fillStyle = "#ffd34e";
+      ctx.fillStyle = _NAV_THEME_COLORS.warning;
       ctx.beginPath();
       ctx.arc(destination.x * scaleX, destination.y * scaleY, 4, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.fillStyle = "#8de9ff";
+    ctx.fillStyle = _NAV_THEME_COLORS.accentBright;
     ctx.beginPath();
     ctx.arc((player.x + player.w / 2) * scaleX, (player.y + player.h / 2) * scaleY, 4, 0, Math.PI * 2);
     ctx.fill();

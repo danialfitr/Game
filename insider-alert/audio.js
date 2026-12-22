@@ -80,6 +80,43 @@ class SoundFX {
     oscillator.stop(now + duration);
   }
 
+  playVoiceBlip(pitch = 420) {
+    if (!this.context || this.muted) return;
+    this.unlock();
+    const now = this.context.currentTime;
+    const osc = this.context.createOscillator();
+    const gain = this.context.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(pitch, now);
+    osc.frequency.exponentialRampToValueAtTime(pitch * 1.08, now + 0.028);
+    gain.gain.setValueAtTime(0.022, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.032);
+    osc.connect(gain);
+    gain.connect(this.context.destination);
+    osc.start(now);
+    osc.stop(now + 0.034);
+  }
+
+  playAlertAlarm() {
+    if (!this.context || this.muted) return;
+    this.unlock();
+    const now = this.context.currentTime;
+    for (let i = 0; i < 2; i++) {
+      const start = now + i * 0.24;
+      const osc = this.context.createOscillator();
+      const gain = this.context.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(520, start);
+      osc.frequency.setValueAtTime(340, start + 0.11);
+      gain.gain.setValueAtTime(0.055, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.21);
+      osc.connect(gain);
+      gain.connect(this.context.destination);
+      osc.start(start);
+      osc.stop(start + 0.22);
+    }
+  }
+
   toggleMuted() {
     this.muted = !this.muted;
     if (this.muted) this.stopMusic();

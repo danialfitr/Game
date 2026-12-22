@@ -1,3 +1,11 @@
+const _NPC_THEME_COLORS = typeof THEME !== "undefined" ? THEME.colors : {
+  bg0: "#050b12", bg1: "#07111f", bg2: "#0a1c2b", bg3: "#10263a", bg4: "#153251", bg5: "#1e3d5a",
+  text1: "#edf7ff", text2: "#c7dce5", text3: "#a9bdc7",
+  accentPrimary: "#54d6c5", accentBright: "#8de9ff", accentLime: "#c8ec64", accentTealDim: "#1d4a48",
+  info: "#79d7ff", infoDim: "#315d78", warning: "#ffd34e", danger: "#ff8c76", dangerBg: "#472b32",
+  purple: "#d0a4ff", purpleBg: "#34254b"
+};
+
 class NPC {
   constructor(data) {
     Object.assign(this, data);
@@ -41,24 +49,36 @@ class NPC {
     ctx.fillRect(18, 35, 7, 3);
 
     if (highlighted) {
-      ctx.strokeStyle = "#c8ec64";
+      const pulse = (typeof document !== "undefined" && document.body &&
+        document.body.classList.contains("reduced-motion"))
+        ? 0.9
+        : 0.65 + 0.35 * Math.sin(performance.now() * 0.007);
+      ctx.save();
+      ctx.globalAlpha = pulse;
+      ctx.strokeStyle = _NPC_THEME_COLORS.accentLime;
       ctx.lineWidth = 2;
       ctx.strokeRect(1, 1, 28, 38);
+      ctx.restore();
     }
 
     const isComplete = quests.wasNpcObjectiveCompleted(this.id);
+    const reducedMotion = typeof document !== "undefined" && document.body &&
+      document.body.classList.contains("reduced-motion");
+    const bounce = !reducedMotion && (isTarget || isSideQuestTarget || this.id === "security-store-attendant")
+      ? Math.sin(performance.now() * 0.005 + this.x * 0.04) * 3
+      : 0;
     ctx.fillStyle = this.id === "security-store-attendant"
-      ? "#c8ec64"
-      : isTarget || isSideQuestTarget ? "#ffd34e" : isComplete ? "#67d7a5" : "#79d7ff";
+      ? _NPC_THEME_COLORS.accentLime
+      : isTarget || isSideQuestTarget ? _NPC_THEME_COLORS.warning : isComplete ? _NPC_THEME_COLORS.accentPrimary : _NPC_THEME_COLORS.info;
     ctx.font = "bold 18px Courier New";
     ctx.textAlign = "center";
     ctx.fillText(
       isTarget || isSideQuestTarget ? "!" :
         isComplete ? "✓" : this.id === "security-store-attendant" ? "$" : "?",
       15,
-      -5
+      -5 + bounce
     );
-    ctx.fillStyle = "#edf7ff";
+    ctx.fillStyle = _NPC_THEME_COLORS.text1;
     ctx.font = "10px Courier New";
     ctx.fillText(this.shortName, 15, 51);
     ctx.restore();
@@ -76,7 +96,7 @@ const NPC_ROSTER = [
     skin: "#d6b08a",
     hair: "#382b25",
     shirt: "#305f86",
-    accent: "#8de9ff"
+    accent: _NPC_THEME_COLORS.accentBright
   },
   {
     id: "daniel",
@@ -136,7 +156,7 @@ const NPC_ROSTER = [
     skin: "#bd8464",
     hair: "#211b20",
     shirt: "#334e67",
-    accent: "#ffd34e"
+    accent: _NPC_THEME_COLORS.warning
   },
   {
     id: "hr-manager",
@@ -160,7 +180,7 @@ const NPC_ROSTER = [
     skin: "#e0b48d",
     hair: "#382b25",
     shirt: "#24665f",
-    accent: "#c8ec64"
+    accent: _NPC_THEME_COLORS.accentLime
   },
   {
     id: "lost-card-employee",
@@ -173,7 +193,7 @@ const NPC_ROSTER = [
     skin: "#d7a47f",
     hair: "#382b25",
     shirt: "#597a9a",
-    accent: "#ffd34e"
+    accent: _NPC_THEME_COLORS.warning
   },
   {
     id: "password-coach",
@@ -199,6 +219,6 @@ const NPC_ROSTER = [
     skin: "#c78f6c",
     hair: "#332b25",
     shirt: "#3d6c68",
-    accent: "#8de9ff"
+    accent: _NPC_THEME_COLORS.accentBright
   }
 ].map(data => new NPC(data));
