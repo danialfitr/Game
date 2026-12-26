@@ -1,8 +1,10 @@
+
 const fs = require("node:fs");
 const path = require("node:path");
 
 const projectRoot = path.resolve(__dirname, "..");
 const webDirectory = path.join(projectRoot, "www");
+
 const webFiles = [
   "style.css",
   "theme.js",
@@ -28,7 +30,10 @@ fs.rmSync(webDirectory, { recursive: true, force: true });
 fs.mkdirSync(webDirectory, { recursive: true });
 
 for (const file of webFiles) {
-  fs.copyFileSync(path.join(projectRoot, file), path.join(webDirectory, file));
+  fs.copyFileSync(
+    path.join(projectRoot, file),
+    path.join(webDirectory, file)
+  );
 }
 
 const indexPath = path.join(projectRoot, "index.html");
@@ -39,3 +44,5 @@ fs.cpSync(
   path.join(webDirectory, "assets"),
   { recursive: true }
 );
+
+console.log("Web build completed successfully.");

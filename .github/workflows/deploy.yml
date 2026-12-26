@@ -36,6 +36,17 @@ jobs:
         working-directory: insider-alert
         run: npm run build
 
+      - name: Verify generated game files
+        working-directory: insider-alert
+        run: |
+          ls -lah www/
+          test -f www/index.html
+          test -f www/game.js
+          test -f www/player.js
+          test -f www/theme.js
+          test -f www/menu-fx.js
+          test -f www/native-runtime.js
+
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
