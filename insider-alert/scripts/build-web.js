@@ -32,18 +32,7 @@ for (const file of webFiles) {
 }
 
 const indexPath = path.join(projectRoot, "index.html");
-const gameScriptTag = '  <script src="game.js?v=7"></script>';
-const indexHtml = fs.readFileSync(indexPath, "utf8");
-if (!indexHtml.includes(gameScriptTag)) {
-  throw new Error("Unable to find the game script insertion point in index.html.");
-}
-fs.writeFileSync(
-  path.join(webDirectory, "index.html"),
-  indexHtml.replace(
-    gameScriptTag,
-    '  <script src="native-runtime.js"></script>\n' + gameScriptTag
-  )
-);
+fs.copyFileSync(indexPath, path.join(webDirectory, "index.html"));
 
 fs.cpSync(
   path.join(projectRoot, "assets"),

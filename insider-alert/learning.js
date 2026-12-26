@@ -570,8 +570,15 @@ class LearningSystem {
 
   updateUnlockStatus() {
     if (this.allLessonsCompleted && this.quizCompleted && this.tutorialCompleted) {
-      this.state.storyModeUnlocked = true;
+      this.unlockStoryMode();
     }
+  }
+
+  unlockStoryMode() {
+    if (this.state.storyModeUnlocked) return false;
+    this.state.storyModeUnlocked = true;
+    this.onChange({ type: "story-mode-unlocked" });
+    return true;
   }
 
   saveState() {

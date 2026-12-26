@@ -10,7 +10,7 @@ const context = vm.createContext({});
 vm.runInContext(
   source + "\n" + sideQuestSource +
   "\nglobalThis.testExports = { QuestSystem, MISSION_DATA, EMERGENCY_CHALLENGE, " +
-  "STORY_DECISION_DATA, SideQuestSystem, SIDE_QUEST_DATA };",
+  "STORY_DECISION_DATA, SideQuestSystem, SIDE_QUEST_DATA, migrateLegacyMissionState };",
   context
 );
 const {
@@ -19,7 +19,8 @@ const {
   EMERGENCY_CHALLENGE,
   STORY_DECISION_DATA,
   SideQuestSystem,
-  SIDE_QUEST_DATA
+  SIDE_QUEST_DATA,
+  migrateLegacyMissionState
 } = context.testExports;
 
 function correctAnswer(challenge) {
@@ -154,6 +155,28 @@ test("version 2 saves preserve completed chapters when the story objectives chan
   assert.deepEqual(Array.from(restored.completedChapters), [1, 2]);
   assert.equal(restored.currentChapter, 3);
   assert.equal(restored.storyIntroSeen, true);
+});
+
+test("migrated completed mission progress unlocks Story Mode without clearing an existing unlock", () => {
+  const completed = migrateLegacyMissionState({
+    missionSetVersion: 2,
+    completedMissions: [1],
+    learning: { storyModeUnlocked: false }
+  });
+  assert.equal(completed.learning.storyModeUnlocked, true);
+
+  const invalidCompletion = migrateLegacyMissionState({
+    missionSetVersion: 2,
+    completedMissions: [99],
+    learning: { storyModeUnlocked: false }
+  });
+  assert.equal(invalidCompletion.learning.storyModeUnlocked, false);
+
+  const previouslyUnlocked = migrateLegacyMissionState({
+    missionSetVersion: 1,
+    learning: { storyModeUnlocked: true }
+  });
+  assert.equal(previouslyUnlocked.learning.storyModeUnlocked, true);
 });
 
 for (const mission of MISSION_DATA) {

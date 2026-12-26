@@ -16,7 +16,17 @@ let world = mainWorld;
 const startPosition = { x: 8 * mainWorld.tileSize, y: 7 * mainWorld.tileSize };
 const tutorialStartPosition = { x: 7 * tutorialWorld.tileSize, y: 6 * tutorialWorld.tileSize };
 const player = new Player(startPosition.x, startPosition.y);
+const soundFx = new SoundFX();
+window.soundFx = soundFx;
+window.SoundFX = SoundFX;
+window.__audioDebug = () => soundFx.getDebugInfo();
 const ui = new UI();
+ui.setSoundHooks({
+  onHover: () => soundFx.playButtonHover(),
+  onClick: () => soundFx.playButtonClick(),
+  onLocked: () => soundFx.playLockedButton(),
+  onMusicMode: mode => soundFx.setMusicMode(mode)
+});
 const keys = new Set();
 const touchInput = { x: 0, y: 0 };
 const camera = { x: 0, y: 0 };
@@ -39,7 +49,6 @@ let npcs = mainNpcs;
 const SAVE_KEY = "insider-alert-save-v1";
 const PREFERENCES_KEY = "insider-alert-preferences-v1";
 const allOfficeLocations = mainWorld.rooms.map(room => room.name);
-const soundFx = new SoundFX();
 
 const TUTORIAL_CHALLENGE = {
   mode: "tutorial",
@@ -297,13 +306,22 @@ function updateContextualTutorialHint() {
 function loop(time) {
   animationFrameId = null;
   if (!appActive) return;
+  const audioModalOpen = Boolean(
+    (dialogue && dialogue.isOpen) || emergencyAlertOpen || storyIntroOpen ||
+    inventoryOpen || journalOpen || (securityStore && securityStore.isOpen) ||
+    (sideQuestUI && sideQuestUI.isOpen) || settingsOpen ||
+    (learningUI && learningUI.isOpen) || finalResultsOpen || missionCompleteOpen ||
+    coldOpenOpen || (running && paused)
+  );
+  soundFx.setModalDucked(audioModalOpen);
   const deltaSeconds = Math.min((time - lastTime) / 1000 || 0, 0.05);
   lastTime = time;
-  if (running && !paused && !storyIntroOpen && !coldOpenOpen && !inventoryOpen && !journalOpen &&
-      !securityStore.isOpen && !sideQuestUI.isOpen && !settingsOpen &&
-      !(learningUI && learningUI.isOpen) && !dialogue.isOpen && !finalResultsOpen) {
+  const canMove = running && !paused && !storyIntroOpen && !coldOpenOpen &&
+    !inventoryOpen && !journalOpen && !securityStore.isOpen &&
+    !sideQuestUI.isOpen && !settingsOpen &&
+    !(learningUI && learningUI.isOpen) && !dialogue.isOpen && !finalResultsOpen;
+  if (canMove) {
     player.update(deltaSeconds, keys, world, touchInput);
-    soundFx.updateFootsteps(player.moving, deltaSeconds);
     if (player.moving && contextualTutorial && !tutorialActive) {
       if (contextualTutorial.markLearned("move")) updateContextualTutorialHint();
     }
@@ -316,6 +334,12 @@ function loop(time) {
       lastSaveTime = time;
     }
   }
+  soundFx.updateFootsteps(
+    player.moving,
+    deltaSeconds,
+    world.getRoomName(player),
+    canMove && appActive
+  );
   ui.updateScoreAnimation(deltaSeconds);
   draw();
   if (appActive) animationFrameId = requestAnimationFrame(loop);
@@ -333,16 +357,16 @@ function handleQuestChange(event) {
   } else if (event.type === "objective") {
     const objective = event.mission.objectives.find(item => item.id === event.objectiveId);
     ui.showToast("Objective complete: " + objective.text, { type: "success" });
-    soundFx.play("interact");
+    soundFx.play("objectiveComplete");
     evaluateCurrentRoom();
   } else if (event.type === "correct-answer") {
     ui.setScore(quests.score);
-    soundFx.play("correct");
+    soundFx.play("answerCorrect");
     saveProgress(false);
   } else if (event.type === "incorrect-answer") {
-    soundFx.play("incorrect");
+    soundFx.play("answerWrong");
   } else if (event.type === "mission-complete") {
-    soundFx.play("mission");
+    soundFx.play("missionComplete");
     const challengeObject = world.interactables.find(item =>
       item.id === event.mission.challengeObjectId
     );
@@ -354,7 +378,9 @@ function handleQuestChange(event) {
     ui.showMissionComplete(event.mission, event.nextMission, quests);
     evaluateCurrentRoom();
   } else if (event.type === "game-complete") {
-    soundFx.play("complete");
+    const newlyUnlocked = learning && learning.unlockStoryMode();
+    soundFx.play("badge");
+    if (!newlyUnlocked) soundFx.play("gameVictory");
     const challengeObject = world.interactables.find(item =>
       item.id === event.mission.challengeObjectId
     );
@@ -364,6 +390,7 @@ function handleQuestChange(event) {
     paused = true;
     ui.showResults(quests);
   } else if (event.type === "emergency-alert") {
+    soundFx.play("emergencyAlert");
     paused = true;
     emergencyAlertOpen = true;
     keys.clear();
@@ -376,7 +403,7 @@ function handleQuestChange(event) {
   } else if (event.type === "emergency-complete") {
     const alertObject = world.interactables.find(item => item.id === "security-dashboard");
     if (alertObject && alertObject.itemId) inventory.collect(alertObject.itemId);
-    soundFx.play("mission");
+    soundFx.play("missionComplete");
     ui.showMissionNotification(
       event.isCorrect
         ? "EMERGENCY REVIEW COMPLETE · +10 SECURITY POINTS"
@@ -405,7 +432,7 @@ function handleInventoryChange(event) {
     } else {
       ui.showToast("Collected: " + event.item.name);
     }
-    soundFx.play("interact");
+    soundFx.play("evidencePickup");
     saveProgress(false);
   }
 }
@@ -413,6 +440,7 @@ function handleInventoryChange(event) {
 function handleStoreChange(event) {
   player.appearance = securityStore.getAppearance();
   ui.setScore(mainQuests.score);
+  if (event && event.type === "purchase") soundFx.play("purchase");
   if (event && event.type === "close" && tutorialActive &&
       tutorialSession && tutorialSession.stepId === "store" &&
       tutorialSession.storeOpened) {
@@ -429,7 +457,7 @@ function handleSideQuestChange(event) {
   } else if (event.type === "started") {
     soundFx.play("interact");
   } else if (event.type === "completed") {
-    soundFx.play("mission");
+    soundFx.play("missionComplete");
     ui.showMissionNotification(
       "SIDE QUEST COMPLETE · " + event.quest.title.toUpperCase() +
       " · +" + event.reward + " SP"
@@ -439,9 +467,9 @@ function handleSideQuestChange(event) {
   } else if (event.type === "abandoned") {
     ui.showToast("Side quest abandoned: " + event.quest.title);
   } else if (event.type === "progress") {
-    soundFx.play("correct");
+    soundFx.play("answerCorrect");
   } else if (event.type === "step-inspected") {
-    soundFx.play("interact");
+    soundFx.play("evidencePickup");
     ui.showToast("Inspected: " + event.step.title);
   }
   ui.setScore(quests.score);
@@ -516,7 +544,9 @@ function initializeSystems(saved = {}) {
     inventory: mainInventory,
     soundFx,
     onChange: event => {
-      if (event.type === "correct-answer" || event.type === "incorrect-answer" ||
+      if (event.type === "dialogue-open" || event.type === "challenge-open") {
+        soundFx.play("modalToggle");
+      } else if (event.type === "correct-answer" || event.type === "incorrect-answer" ||
           event.type === "story-decision") {
         handleQuestChange(event);
       } else if (event.type === "npc-conversation" && tutorialActive &&
@@ -530,9 +560,16 @@ function initializeSystems(saved = {}) {
   contextualTutorial = typeof ContextualTutorial === "function"
     ? new ContextualTutorial(saved.contextualTutorial)
     : null;
-  learning = new LearningSystem(saved.learning || {}, mainQuests, () => {
+  const savedLearning = saved.learning && typeof saved.learning === "object"
+    ? saved.learning : {};
+  learning = new LearningSystem({
+    ...savedLearning,
+    storyModeUnlocked: savedLearning.storyModeUnlocked === true ||
+      mainQuests.completedMissions.length > 0
+  }, mainQuests, event => {
     ui.setScore(mainQuests.score);
     ui.updateLearningMenuState(learning.storyModeUnlocked, learning.overallProgressPercent);
+    if (event.type === "story-mode-unlocked") soundFx.play("gameVictory");
     saveProgress(false);
   });
   if (!learningUI) {
@@ -1123,6 +1160,9 @@ async function continueGame() {
     ? saved.direction : "down";
   lastRoom = "";
   initializeSystems(saved);
+  if (learning.storyModeUnlocked && !(saved.learning && saved.learning.storyModeUnlocked === true)) {
+    saveProgress(false);
+  }
   soundFx.unlock();
   beginGame();
   if (!mainQuests.storyIntroSeen) openStoryIntro();
@@ -1454,7 +1494,7 @@ async function handleNativeAppState(isActive) {
 }
 
 function toggleSound() {
-  const muted = soundFx.toggleMuted();
+  const muted = soundFx.toggleMuted(true);
   document.querySelectorAll(".sound-toggle").forEach(button => {
     button.textContent = muted ? "Sound: Off" : "Sound: On";
     button.setAttribute("aria-pressed", String(muted));
@@ -1478,7 +1518,7 @@ function readPreferences() {
         : defaultPreferences.volume,
       muted: typeof preferences.muted === "boolean"
         ? preferences.muted
-        : defaultPreferences.muted,
+        : localStorage.getItem(SOUND_STORAGE_KEY) === "1",
       reducedMotion: typeof preferences.reducedMotion === "boolean"
         ? preferences.reducedMotion
         : defaultPreferences.reducedMotion
@@ -1747,8 +1787,6 @@ window.addEventListener("keydown", event => {
   keys.add(key);
 });
 
-document.addEventListener("pointerdown", () => soundFx.unlock(), { once: true });
-
 window.addEventListener("keyup", event => {
   keys.delete(event.key.toLowerCase());
 });
@@ -1778,7 +1816,10 @@ document.getElementById("start-button").addEventListener("click", () => {
 });
 document.getElementById("story-intro-continue").addEventListener("click", closeStoryIntro);
 document.getElementById("cold-open-skip-button").addEventListener("click", closeColdOpen);
-document.getElementById("main-menu-story-button").addEventListener("click", () => openStoryIntro(true));
+const mainMenuStoryButton = document.getElementById("main-menu-story-button");
+if (mainMenuStoryButton) {
+  mainMenuStoryButton.addEventListener("click", () => openStoryIntro(true));
+}
 document.getElementById("pause-story-button").addEventListener("click", () => openStoryIntro(true));
 document.getElementById("quest-tracker-toggle").addEventListener("click", openJournal);
 document.getElementById("tutorial-skip-button").addEventListener("click", skipContextualTutorial);
@@ -1873,8 +1914,15 @@ async function initializeApplication() {
   initializePreferences();
   startupPromise = loadSavedProgress();
   const existingSave = await startupPromise;
-  ui.showContinue(hasStoryProgress(existingSave), getContinueSummary(existingSave));
   initializeSystems(existingSave || {});
+  if (learning.storyModeUnlocked &&
+      !(existingSave && existingSave.learning && existingSave.learning.storyModeUnlocked === true)) {
+    saveProgress(false);
+    await nativeSaveQueue;
+  }
+  const migratedState = mainQuests.saveState();
+  ui.showContinue(hasStoryProgress(migratedState), getContinueSummary(migratedState));
+  ui.updateLearningMenuState(learning.storyModeUnlocked, learning.overallProgressPercent);
   ui.showMainMenu();
   resizeCanvas();
   startLoop();

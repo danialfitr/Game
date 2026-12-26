@@ -164,6 +164,8 @@ class UI {
     this.notificationTimer = 0;
     this.touchDevice = false;
     this.gameVisible = false;
+    this.soundHooks = null;
+    this.soundHooksBound = false;
     this.updateInputMode();
     const minimapButton = document.getElementById("minimap-toggle");
     const minimapIcon = document.getElementById("minimap-collapse-icon");
@@ -201,6 +203,9 @@ class UI {
 
   showGame() {
     this.gameVisible = true;
+    if (this.soundHooks && this.soundHooks.onMusicMode) {
+      this.soundHooks.onMusicMode("exploration");
+    }
     this.modalNav.close(this.menu);
     this.modalNav.close(this.pauseMenu);
     if (this.menuFx) this.menuFx.stop();
@@ -223,6 +228,9 @@ class UI {
 
   showMainMenu() {
     this.gameVisible = false;
+    if (this.soundHooks && this.soundHooks.onMusicMode) {
+      this.soundHooks.onMusicMode("menu");
+    }
     this.modalNav.close(this.pauseMenu);
     this.menu.classList.remove("hidden");
     this.pauseMenu.classList.add("hidden");
@@ -234,6 +242,34 @@ class UI {
     this.updateOrientationHint();
     if (this.menuFx) this.menuFx.start();
     this.modalNav.open(this.menu, { trapFocus: false });
+  }
+
+  setSoundHooks(hooks) {
+    this.soundHooks = hooks;
+    if (this.soundHooksBound) return;
+    this.soundHooksBound = true;
+    const getButton = event => {
+      const target = event.target;
+      return target && typeof target.closest === "function"
+        ? target.closest("button")
+        : null;
+    };
+    const playHover = event => {
+      const button = getButton(event);
+      if (!button || (event.relatedTarget && button.contains(event.relatedTarget))) return;
+      if (this.soundHooks && this.soundHooks.onHover) this.soundHooks.onHover(button);
+    };
+    document.addEventListener("pointerenter", playHover, { capture: true });
+    document.addEventListener("focus", playHover, { capture: true });
+    document.addEventListener("click", event => {
+      const button = getButton(event);
+      if (!button || !this.soundHooks) return;
+      const locked = button.disabled ||
+        button.getAttribute("aria-disabled") === "true" ||
+        button.classList.contains("is-locked");
+      const play = locked ? this.soundHooks.onLocked : this.soundHooks.onClick;
+      if (play) play(button);
+    }, { capture: true });
   }
 
   showPause(onClose = null) {

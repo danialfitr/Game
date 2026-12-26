@@ -316,6 +316,20 @@ const EMERGENCY_CHALLENGE = {
 
 function migrateLegacyMissionState(savedState) {
   if (savedState.missionSetVersion === 3) return savedState;
+  const preserveStoryUnlock = migratedState => {
+    const learning = migratedState.learning &&
+      typeof migratedState.learning === "object" && !Array.isArray(migratedState.learning)
+      ? migratedState.learning : {};
+    const hasCompletedMission = Array.isArray(migratedState.completedMissions) &&
+      migratedState.completedMissions.length > 0;
+    return {
+      ...migratedState,
+      learning: {
+        ...learning,
+        storyModeUnlocked: learning.storyModeUnlocked === true || hasCompletedMission
+      }
+    };
+  };
   if (savedState.missionSetVersion === 2) {
     const savedObjectives = savedState.objectives &&
       typeof savedState.objectives === "object" && !Array.isArray(savedState.objectives)
@@ -335,12 +349,13 @@ function migrateLegacyMissionState(savedState) {
           mission.objectives.every(objective => progress[objective.id]));
       objectives[String(mission.id)] = progress;
     }
-    return {
+    return preserveStoryUnlock({
       ...savedState,
       missionSetVersion: 3,
       storyIntroSeen: true,
-      objectives
-    };
+      objectives,
+      completedMissions: [...completed]
+    });
   }
   const oldObjectives = savedState.objectives &&
     typeof savedState.objectives === "object" && !Array.isArray(savedState.objectives)
@@ -401,14 +416,14 @@ function migrateLegacyMissionState(savedState) {
       completedMissions.push(mission.id);
     }
   }
-  return {
+  return preserveStoryUnlock({
     ...savedState,
     missionSetVersion: 3,
     storyIntroSeen: savedState.storyIntroSeen === true ||
       oldCompleted.size > 0 || Object.keys(oldObjectives).length > 0,
     objectives,
     completedMissions
-  };
+  });
 }
 
 class QuestSystem {

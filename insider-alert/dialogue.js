@@ -514,14 +514,12 @@ class DialogueSystem {
     if (!this.quests.canStartChallenge()) return false;
     const mission = this.quests.activeMission;
     this.renderChallenge(mission.challenge, false);
-    this.onChange({ type: "challenge-open" });
     return true;
   }
 
   openEmergencyChallenge() {
     if (this.quests.emergencyStage !== "investigate") return false;
     this.renderChallenge(EMERGENCY_CHALLENGE, true);
-    this.onChange({ type: "challenge-open" });
     return true;
   }
 
@@ -531,7 +529,6 @@ class DialogueSystem {
     this.renderChallenge(challenge, false);
     this.mode = "tutorial";
     this.speaker.textContent = "Training Challenge";
-    this.onChange({ type: "challenge-open" });
     return true;
   }
 
@@ -555,6 +552,7 @@ class DialogueSystem {
       this.addChoice(answer, () => this.answerChallenge(index));
     });
     this.panel.classList.remove("hidden");
+    this.onChange({ type: "challenge-open" });
   }
 
   renderChallengeEvidence(challenge) {

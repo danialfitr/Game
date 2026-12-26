@@ -116,7 +116,8 @@ test("knowledge check validates answers, supports retries, and awards points onl
 
 test("story mode unlocks only after lessons, quiz, and tutorial are all completed", () => {
   const quests = new QuestSystem();
-  const learning = new LearningSystem({}, quests);
+  const learningEvents = [];
+  const learning = new LearningSystem({}, quests, event => learningEvents.push(event.type));
 
   for (const lesson of LEARNING_LESSONS) learning.completeLesson(lesson.id);
   for (const q of KNOWLEDGE_CHECK_QUESTIONS) learning.answerQuizQuestion(q.id, q.correct);
@@ -131,6 +132,7 @@ test("story mode unlocks only after lessons, quiz, and tutorial are all complete
   assert.equal(learning.completeTutorialStep(TUTORIAL_STEPS[TUTORIAL_STEPS.length - 1].id), true);
   assert.equal(learning.tutorialCompleted, true);
   assert.equal(learning.storyModeUnlocked, true);
+  assert.equal(learningEvents.filter(type => type === "story-mode-unlocked").length, 1);
   assert.equal(quests.score, scoreBeforeFinish + TUTORIAL_COMPLETION_BONUS);
 
   // Replaying tutorial must not grant duplicate bonus points
@@ -143,6 +145,12 @@ test("story mode unlocks only after lessons, quiz, and tutorial are all complete
   assert.equal(restoredLearning.storyModeUnlocked, true);
   assert.equal(restoredLearning.tutorialCompleted, true);
   assert.equal(restoredLearning.learningCenterCompleted, true);
+});
+
+test("a previously earned Story Mode unlock survives incomplete visible requirements", () => {
+  const learning = new LearningSystem({ storyModeUnlocked: true }, new QuestSystem());
+  assert.equal(learning.storyModeUnlocked, true);
+  assert.equal(new LearningSystem(learning.saveState(), new QuestSystem()).storyModeUnlocked, true);
 });
 
 test("revisiting learning center does not overwrite existing story mission progress or security points", () => {
